@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" class="pre mode-note">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rondell Notes</title>
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<main id="app" class="note-app">
+  <nav class="list" id="list" aria-label="Notes"></nav>
+  <div class="vline" aria-hidden="true"></div>
+  <div class="pane" id="pane">
+    <div class="ed" id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" spellcheck="false"></div>
+    <button type="button" class="icon-btn sm all" id="all" aria-label="All notes"></button>
+    <button type="button" class="icon-btn sm pin" id="pin" aria-label="Pin" aria-pressed="false"></button>
+    <button type="button" class="icon-btn sm x" id="x" aria-label="Close"></button>
+    <button type="button" class="icon-btn sm mic" id="mic" aria-label="Talk" hidden></button>
+    <div class="vfoot" id="vfoot" hidden><span class="vwave" aria-hidden="true"></span><span class="vmsg" role="status"></span></div>
+  </div>
+</main>
+<div class="drag" id="drag"></div>
+<div class="grip l" data-edge="l"></div><div class="grip r" data-edge="r"></div><div class="grip b" data-edge="b"></div><div class="grip bl" data-edge="bl"></div><div class="grip br" data-edge="br"></div>
+<script src="menu.js"></script>
+<script src="notes.js"></script>
+</body>
+</html>

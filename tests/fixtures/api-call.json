@@ -1,0 +1,84 @@
+{
+  "about": "The API call step's two twinned rules: a reply field's key from its path (engine apiKey / page apiKey; status and text are taken, a repeat gets _2, _3) and what sharing, exporting and the pill builder's prompt leave out (stripRule: values under a secret name and secret-looking values, in headers, the address and the body). core/engine and settings.rs judge these, the page through agent.js apiKeys and blankApi (steps.js, state.js, pills.js and the builder use them).",
+  "keys": [
+    { "paths": ["name"], "keys": ["name"] },
+    { "paths": ["data.items.0.name"], "keys": ["data_items_0_name"] },
+    { "paths": ["Data.Name"], "keys": ["data_name"] },
+    { "paths": ["user-id", "user.id"], "keys": ["user_id", "user_id_2"] },
+    { "paths": ["status", "text"], "keys": ["status_2", "text_2"] },
+    { "paths": ["0.title"], "keys": ["f_0_title"] },
+    { "paths": ["...", ""], "keys": ["f", "f_2"] },
+    { "paths": ["straße.wert"], "keys": ["stra_e_wert"] },
+    { "paths": ["a.b", "a.b"], "keys": ["a_b", "a_b_2"] },
+    { "paths": ["results.0.geometry.location.latitude_in_degrees_north"], "keys": ["results_0_geometry_location_latitude_in"] }
+  ],
+  "values": {
+    "reply": { "name": "Ada", "n": 3, "ok": true, "none": null, "data": { "items": [{ "name": "first" }, { "name": "second" }] }, "list": [1, 2] },
+    "cases": [
+      { "path": "name", "value": "Ada" },
+      { "path": "n", "value": "3" },
+      { "path": "ok", "value": "true" },
+      { "path": "none", "value": "" },
+      { "path": "data.items.1.name", "value": "second" },
+      { "path": "list", "value": "[1,2]" },
+      { "path": "data.items.0", "value": "{\"name\":\"first\"}" },
+      { "path": "missing.path", "value": null },
+      { "path": "data.items.9.name", "value": null }
+    ]
+  },
+  "strip": [
+    { "headers": "Authorization: Bearer abc123", "url": "https://api.example.com/v1?q=hi", "strippedHeaders": "Authorization:", "strippedUrl": "https://api.example.com/v1?q=hi" },
+    { "headers": "Content-Type: application/json\nX-Api-Key: k-999\nAccept: */*", "url": "https://x.test/a?api_key=k1&page=2&token=t2", "strippedHeaders": "Content-Type: application/json\nX-Api-Key:\nAccept: */*", "strippedUrl": "https://x.test/a?api_key=&page=2&token=" },
+    { "headers": "Cookie: sid=1\nX-Session: s\nX-Password: p\nX-Secret: s2", "url": "https://x.test/?key={s1.text}", "strippedHeaders": "Cookie:\nX-Session:\nX-Password:\nX-Secret:", "strippedUrl": "https://x.test/?key=" },
+    { "headers": "", "url": "https://x.test/path/token/1", "strippedHeaders": "", "strippedUrl": "https://x.test/path/token/1" },
+    { "headers": "Accept: text/html", "url": "https://x.test/search?keywords={selection}&author=Ada&monkey=1", "strippedHeaders": "Accept: text/html", "strippedUrl": "https://x.test/search?keywords={selection}&author=Ada&monkey=1" },
+    { "headers": "apiKey: a1\nX-Auth-Token: t", "url": "https://api.openweathermap.org/data/2.5/weather?q=Paris&appid=0123456789abcdef0123456789abcdef", "strippedHeaders": "apiKey:\nX-Auth-Token:", "strippedUrl": "https://api.openweathermap.org/data/2.5/weather?q=Paris&appid=" },
+    { "headers": "", "url": "https://api.telegram.org/bot123456789:AAExampleTokenForTests0123456789abc/sendMessage?chat_id=42&text={selection}", "strippedHeaders": "", "strippedUrl": "https://api.telegram.org/bot123456789:/sendMessage?chat_id=42&text={selection}" },
+    { "headers": "X-Custom: Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2\nX-Request-Id: 3f2b8c1e-9d4a-4b6f-8e2a-1c5d7f9b0a3e", "url": "https://hooks.slack.com/services/T0AB12CD3/B0EF45GH6/AbCdEfGhIjKlMnOpQrSt12", "strippedHeaders": "X-Custom:\nX-Request-Id: 3f2b8c1e-9d4a-4b6f-8e2a-1c5d7f9b0a3e", "strippedUrl": "https://hooks.slack.com/services/T0AB12CD3/B0EF45GH6/" },
+    { "headers": "", "url": "https://x.test/", "body": "{\"client_secret\": \"abc\", \"name\": \"{selection}\", \"apiKey\":\"k\\\"q\", \"n\": 2}", "strippedHeaders": "", "strippedUrl": "https://x.test/", "strippedBody": "{\"client_secret\": \"\", \"name\": \"{selection}\", \"apiKey\":\"\", \"n\": 2}" },
+    { "headers": "", "url": "https://x.test/", "body": "grant_type=client_credentials&client_id=app&client_secret=s3cr3t", "strippedHeaders": "", "strippedUrl": "https://x.test/", "strippedBody": "grant_type=client_credentials&client_id=app&client_secret=" },
+    { "headers": "", "url": "https://x.test/", "body": "Use sk-proj-Ab12Cd34Ef56Gh78Ij90Kl please, my-very-long-article-title-2024", "strippedHeaders": "", "strippedUrl": "https://x.test/", "strippedBody": "Use  please, my-very-long-article-title-2024" },
+    { "headers": "", "url": "https://x.test/", "body": "\n  {\"client_secret\": \"s3cr3t\"}", "strippedHeaders": "", "strippedUrl": "https://x.test/", "strippedBody": "\n  {\"client_secret\": \"\"}" },
+    { "headers": "tokenñ: x\n: Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2\nX-Api-Key: k\r\nAccept: */*\r", "url": "https://x.test/", "strippedHeaders": "tokenñ:\n:\nX-Api-Key:\nAccept: */*\r", "strippedUrl": "https://x.test/" }
+,
+    { "headers": "Authorization: Bearer {key.github}\nX-Api-Key: {key.x}", "url": "https://api.github.com/?token={key.github}&api_key=k1", "body": "{\"client_secret\": \"{key.x}\", \"password\": \"p\"}", "strippedHeaders": "Authorization: Bearer {key.github}\nX-Api-Key: {key.x}", "strippedUrl": "https://api.github.com/?token={key.github}&api_key=", "strippedBody": "{\"client_secret\": \"{key.x}\", \"password\": \"\"}" },
+    { "headers": "Authorization: Basic {key.u}:hunter2\nAuthorization: Bearer {key.github}\nX-Token: {key.t}extra\nAccept: {key.a}text", "url": "https://x.test/?token={key.t}abc&api_key=k1&key={key.k}", "body": "{\"password\": \"{key.p}-x1\", \"name\": \"{key.n}hi\"}", "strippedHeaders": "Authorization: Basic {key.u}:\nAuthorization: Bearer {key.github}\nX-Token: {key.t}\nAccept: {key.a}text", "strippedUrl": "https://x.test/?token={key.t}&api_key=&key={key.k}", "strippedBody": "{\"password\": \"{key.p}-\", \"name\": \"{key.n}hi\"}" },
+    { "headers": "", "url": "https://x.test/", "body": "{\"password\": \"{key.p}\\nx\\\"y\\\\n\\u00e9\"}", "strippedHeaders": "", "strippedUrl": "https://x.test/", "strippedBody": "{\"password\": \"{key.p}\\\"\\\\\"}" }
+  ],
+  "library": {
+    "about": "Export and import blank every pill list: rings[].pills[], library.pills[] and library.rings[].pills[]. `in` is the settings, `out` the same settings after blanking.",
+    "in": {
+      "rings": [{ "id": "r1", "pills": [{ "id": "p1", "steps": [{ "type": "api", "id": "s1", "method": "GET", "url": "https://x.test/?token=t1", "headers": "Authorization: Bearer abc123" }] }] }],
+      "library": {
+        "pills": [{ "id": "p2", "steps": [{ "type": "api", "id": "s1", "method": "POST", "url": "https://x.test/?api_key=k1&page=2", "headers": "Authorization: Bearer abc123", "body": "{\"client_secret\": \"abc\"}" }] }],
+        "rings": [{ "id": "r2", "pills": [{ "id": "p3", "steps": [{ "type": "if", "yesSteps": [{ "type": "api", "id": "s2", "method": "GET", "url": "https://x.test/", "headers": "X-Api-Key: k-999" }] }] }] }]
+      }
+    },
+    "out": {
+      "rings": [{ "id": "r1", "pills": [{ "id": "p1", "steps": [{ "type": "api", "id": "s1", "method": "GET", "url": "https://x.test/?token=", "headers": "Authorization:" }] }] }],
+      "library": {
+        "pills": [{ "id": "p2", "steps": [{ "type": "api", "id": "s1", "method": "POST", "url": "https://x.test/?api_key=&page=2", "headers": "Authorization:", "body": "{\"client_secret\": \"\"}" }] }],
+        "rings": [{ "id": "r2", "pills": [{ "id": "p3", "steps": [{ "type": "if", "yesSteps": [{ "type": "api", "id": "s2", "method": "GET", "url": "https://x.test/", "headers": "X-Api-Key:" }] }] }] }]
+      }
+    }
+  },
+  "bodyKeys": {
+    "about": "Which {key.<name>} an API call may put in its body (engine api_step / page agent.js; the page's address and header keys are never refused by this). A provider's own key (a provider id: no named key may take one) never; a named key only when the request's host (any case, port aside) is no model host: a provider's (provider::host_of / base.js PROV_HOST, every PROVIDERS and COMPAT entry) or this PC's own (127.0.0.1, localhost, ::1: the local provider's address is always one, and any of the three reaches it). The named key's own host check still applies after this.",
+    "cases": [
+      { "name": "openai", "url": "https://api.openai.com/v1/responses", "refused": true },
+      { "name": "anthropic", "url": "https://example.com/hook", "refused": true },
+      { "name": "typesafe", "url": "https://api.typesafe.ai/v1", "refused": true },
+      { "name": "pushover", "url": "https://api.pushover.net/1/messages.json", "refused": false },
+      { "name": "slack", "url": "https://slack.com/api/chat.postMessage", "refused": false },
+      { "name": "gw", "url": "https://api.mistral.ai/v1/chat/completions", "refused": true },
+      { "name": "gw", "url": "https://API.OpenAI.com/v1/responses", "refused": true },
+      { "name": "gw", "url": "https://api.groq.com:443/openai/v1/chat/completions", "refused": true },
+      { "name": "gw", "url": "https://api.groq.com./openai/v1/chat/completions", "refused": true },
+      { "name": "loc", "url": "http://127.0.0.1:11434/api/generate", "refused": true },
+      { "name": "loc", "url": "http://localhost:8080/notify", "refused": true },
+      { "name": "loc", "url": "http://[::1]:11434/api/chat", "refused": true },
+      { "name": "hook", "url": "https://hooks.example.net/in", "refused": false }
+    ]
+  },
+  "stripRule":"A secret-named value (header, query, JSON or form) holding a saved key's reference ({key.<name>}, the name starting with a-z) keeps its references, its leading whitespace, an auth scheme word at its start (Bearer, Basic, Token, Bot, Key, ApiKey or Digest, any case, with the spaces after it) and every character outside A-Z a-z 0-9 between them; letters and digits elsewhere are blanked (`Basic {key.u}:hunter2` becomes `Basic {key.u}:`); inside a JSON string a backslash escape is one unit, kept when the escaped character is not a letter or digit (\\\" \\\\ \\/) and blanked whole otherwise (\\n, \\u00e9), so the JSON stays valid. A value holding a reference under a name that isn't secret is kept. A name is secret when one of its words (split at every character outside A-Z a-z 0-9 and at lower-to-upper case changes, lowercased) is auth, authorization, key, apikey, token, secret, password, passwd, pwd, pass, pw, pin, login, cookie, session, appid, signature, sig, bearer, credential, credentials or jwt, or its words joined are apikey, accesstoken, authtoken, clientsecret, appkey or sessionid. A secret-looking value is a run of 20 or more of A-Z a-z 0-9 _ - holding an uppercase letter, a lowercase letter and a digit. Headers (lines split at \\n): a line with a colon whose name (before the first colon, may be empty) is secret or whose value holds a secret-looking value becomes `Name:`, nothing after the colon (a trailing \\r goes too); other lines stay as they are. URL: a query value whose name is secret is emptied (`name=`), then every secret-looking value is removed. Body: a JSON string value whose key is secret becomes \"\"; a body is JSON when, past leading whitespace, it starts with { or [; any other is read as name=value pairs split by &, a secret name's value emptied; then every secret-looking value is removed. Anything else stays byte-identical; a missing body stays missing."
+}

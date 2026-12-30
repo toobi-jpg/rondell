@@ -1,0 +1,41 @@
+#define RT_MANIFEST 24
+#define CREATEPROCESS_MANIFEST_RESOURCE_ID 1
+
+// The first icon is the exe's own (Explorer, shortcuts, window classes); 2 and 3 are the tray's on a dark and a light
+// taskbar (core/tray.rs). All made by tools/brand.js.
+1 ICON "rondell.ico"
+2 ICON "tray-dark.ico"
+3 ICON "tray-light.ico"
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "rondell.exe.manifest"
+
+// The RONDELL_VER_* macros come from Cargo.toml's version (build.rs). Literals, not winver.h's names: rc.exe's include
+// path isn't set here. 0x40004 is VOS_NT_WINDOWS32, 1 is VFT_APP; the copyright sign is escaped as rc reads ANSI.
+// RONDELL_SHIP: a release build (cfg rondell_ship); its Comments say "ship".
+1 VERSIONINFO
+FILEVERSION RONDELL_VER_MAJOR, RONDELL_VER_MINOR, RONDELL_VER_PATCH, 0
+PRODUCTVERSION RONDELL_VER_MAJOR, RONDELL_VER_MINOR, RONDELL_VER_PATCH, 0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Rondell"
+            VALUE "FileDescription", "Rondell"
+            VALUE "FileVersion", RONDELL_VER_STR
+            VALUE "InternalName", "rondell"
+            VALUE "LegalCopyright", L"\x00A9 2026 the Rondell authors"
+            VALUE "OriginalFilename", "rondell.exe"
+            VALUE "ProductName", "Rondell"
+            VALUE "ProductVersion", RONDELL_VER_STR
+#ifdef RONDELL_SHIP
+            VALUE "Comments", "ship"
+#endif
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

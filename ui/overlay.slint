@@ -1,0 +1,2680 @@
+// These windows draw only text and controls; the acrylic backgrounds are composition visuals underneath (src/comp.rs).
+
+// The UI font, Geist, built into the exe (OFL, Rondell.notices.txt): Latin and Cyrillic; Greek and CJK fall back to
+// Windows' own fonts (DirectWrite's per-script fallback; Han adds Chinese families: fonts::han_fallback).
+import "fonts/geist-wght.ttf";
+// Every colour is a token (tests/tokens-native.test.js)
+import { Ink } from "tokens.slint";
+
+// Geist drawn at 96 % (Settings' size-adjust), so its x-height suits the sizes these windows were set at
+global Type {
+    out property <float> k: 0.96;
+}
+
+export struct Pill {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    label: string,
+    hot: bool,
+    // Optional icon: SVG path commands in an icon-box x icon-box viewbox. A logo is filled with icon-color; a library
+    // icon (icon-stroke) is stroked in the label's colour. img (has-img): the user's own PNG, drawn as is.
+    icon: string,
+    icon-box: float,
+    icon-color: color,
+    icon-stroke: bool,
+    // The pill's own icon colour (iconColor, app.rs Look::of): a library icon stroked in icon-color too, at rest
+    icon-own: bool,
+    img: image,
+    has-img: bool,
+    // No icon: this letter on an icon tile in its place (a bookmark's site, app.rs Look::of)
+    initial: string,
+    // A round pill with only the icon (app.rs sets it only when there is one)
+    icon-only: bool,
+    // A label too long for the pill is cut with …, the row 16 px in from either edge (app.rs CAPTION_PAD; a sphere ring's
+    // caption, a bookmark)
+    elide: bool,
+    // The label runs right to left (pure::rtl): drawn cut at its left edge, as Slint elides only past the right one
+    rtl: bool,
+    // The label's offset while its glass leans toward the cursor (app.rs elastic_tick). The pill's color and its
+    // same-hue hairline while hot are the composition glass underneath (app.rs hot_tint, Item.edge).
+    dx: length,
+    dy: length,
+    // The label's opacity as its pill opens (app.rs elastic_tick, pure::ring_open)
+    fade: float,
+    // A sphere ring's disc (app.rs sphere_tick): its icon at this size, upright, for how much the disc faces the viewer
+    // (1 elsewhere)
+    scale: float,
+    // A dial (app.rs dial_level): filled from the left to its level, 0-1 (below 0: not read yet), the number after its
+    // name
+    dial: bool,
+    level: float,
+    level-text: string,
+    // A pinned copy of clipboard history (core clipboard::ring): the pin badge at its top right
+    pinned: bool,
+}
+
+// A file attached in the prompt bar, placed by app.rs (x / y inside the bar). An image shows only its thumbnail;
+// error (a file the pill's model can't take) replaces the detail line and turns the chip red.
+export struct Chip {
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    name: string,
+    detail: string,
+    error: string,
+    glyph: string, // SVG path commands in a 24 x 24 box
+    thumb: image,
+    has-thumb: bool,
+}
+
+// A part of a line drawn in another colour over it (app.rs find_view): `pre` is the text before it, whose width is where
+// it starts
+export struct Band {
+    pre: string,
+    part: string,
+    ink: color,
+}
+
+// A Find files result under the prompt bar: the name with the query's words marked, then one line of where / when /
+// size and the file's text (bands: the text, then its marked words)
+export struct FileRow {
+    name: string,
+    name-marks: [Band],
+    line: string,
+    bands: [Band],
+    glyph: string, // the kind's Iconoir icon, 24 x 24, stroked
+    icon: image,   // the file's as Explorer shows it (app.rs find_icon), once it's made; until then and without one, the glyph
+    has-icon: bool,
+    thumb: bool,   // the icon is a thumbnail: it fills the tile (its corners come cut round), else it sits in it at 24 px
+    app: bool,     // an app or a Windows settings page: no Open or Copy buttons (the row itself starts it)
+}
+
+// A line of a text in the Find files preview: the query's words marked as in a row's text
+export struct PeekLine {
+    text: string,
+    marks: [Band],
+}
+
+// An entry of a folder in the Find files preview: its name and its kind's glyph
+export struct PeekEntry {
+    name: string,
+    glyph: string,
+}
+
+// A row of the bar mic's menu (app.rs mic_menu): a microphone, the picked one with a check
+export struct MicRow {
+    name: string,
+    picked: bool,
+}
+
+// One line of text with parts in other colours. The CPU renderer has no spans, so each part is the same line again in
+// its colour, seen through a clip where that part is (as the panel header's shimmer); colour only, so the glyphs line up
+// and both elide alike.
+component Marked inherits Rectangle {
+    in property <string> text;
+    in property <color> ink;
+    in property <[Band]> bands;
+    in property <length> size;
+    in property <int> weight: 500;
+    clip: true;
+
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.ink;
+        font-size: root.size * Type.k;
+        font-weight: root.weight;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    for b in root.bands: Rectangle {
+        pre := Text {
+            text: b.pre;
+            font-size: root.size * Type.k;
+            font-weight: root.weight;
+            opacity: 0;
+        }
+        part := Text {
+            text: b.part;
+            font-size: root.size * Type.k;
+            font-weight: root.weight;
+            opacity: 0;
+        }
+        // An empty Text still measures a few px wide: a part at the start starts at 0
+        x: b.pre == "" ? 0px : pre.preferred-width;
+        width: part.preferred-width;
+        height: root.height;
+        clip: true;
+        Text {
+            x: -parent.x;
+            width: root.width;
+            height: root.height;
+            text: root.text;
+            color: b.ink;
+            font-size: root.size * Type.k;
+            font-weight: root.weight;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component Dots inherits Rectangle {
+    in property <color> dot-color: Ink.t2;
+    width: 26px;
+    height: 6px;
+    for i in 3: Rectangle {
+        x: i * 10px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.dot-color;
+        opacity: 0.25 + 0.75 * abs(sin((animation-tick() / 1ms) * 0.3deg - i * 55deg));
+    }
+}
+
+component RoundButton inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <bool> primary;
+    in property <string> icon; // SVG path commands in a 24 x 24 box
+    in property <bool> light;
+    in property <bool> quiet;      // a muted glyph that brightens on hover (the panel's close button)
+    in property <bool> on;         // a quiet toggle that is on: its glyph in t1 on the selected fill (the panel's pin)
+    in property <bool> filled;     // the glyph filled in its ink too (the bar's Stop)
+    in property <string> tone;     // "warn" or "danger": the glyph in that status ink (the bar's mic)
+    in property <string> label;    // what it does, for screen readers (it shows only a glyph)
+    in property <length> size: 40px;
+    // false: a click passes through to what is under it, as if it weren't there (Slint hit-tests a faded-out button)
+    in property <bool> hit: true;
+    callback clicked;
+    callback mouse(PointerEvent); // every press and release (the bar's mic: Hold to record, its right-click menu)
+
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: !enabled ? (light ? Ink.light-disabled : Ink.sel)
+        : primary ? (touch.pressed ? Ink.accent-p : touch.has-hover ? Ink.accent-h : Ink.accent)
+        : light ? (touch.pressed ? Ink.light-press : touch.has-hover || (quiet && on) ? Ink.light-sel : transparent)
+        : (touch.pressed ? Ink.press : touch.has-hover ? Ink.lift : quiet && on ? Ink.sel : transparent);
+    animate background { duration: 160ms; }
+    transform-scale: touch.pressed && enabled ? 0.9 : 1;
+    animate transform-scale { duration: 120ms; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+
+    Path {
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: tone == "warn" ? Ink.warn : tone == "danger" ? Ink.danger
+            : quiet && (on || touch.has-hover) ? (light ? Ink.light-t1 : Ink.t1)
+            : quiet ? (light ? Ink.light-t2 : Ink.t2)
+            : light && !primary ? (enabled ? Ink.light-t1 : Ink.light-off-ink)
+            : !enabled ? Ink.off-ink : primary ? Ink.on-accent : Ink.hot;
+        // Every button's glyph is 18 px with a 1.5 px line: Iconoir's 1.5 on its 24 grid, scaled down, drew ~1 px and faint
+        stroke-width: 1.5px;
+        fill: root.filled ? self.stroke : transparent;
+        width: 18px;
+        height: 18px;
+        animate stroke { duration: 160ms; }
+    }
+
+    touch := TouchArea {
+        enabled: root.hit;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { if (enabled) { root.clicked(); } }
+        pointer-event(e) => { if (enabled) { root.mouse(e); } }
+    }
+}
+
+component Verdict inherits Rectangle {
+    in property <string> verdict;
+    in property <string> pct;
+    in property <string> tone;
+    in property <length> size: 13px;
+    property <color> ink: tone == "yes" ? Ink.ok-ink : tone == "no" ? Ink.danger-ink : Ink.t2;
+    border-radius: self.height / 2;
+    background: tone == "yes" ? Ink.ok-soft : tone == "no" ? Ink.danger-soft : Ink.sel;
+    HorizontalLayout {
+        padding-left: root.height * 0.3;
+        padding-right: root.height * 0.3;
+        spacing: 7px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: root.ink;
+            }
+        }
+        Text {
+            text: root.verdict;
+            color: root.ink;
+            font-size: root.size * Type.k;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.pct;
+            color: root.ink;
+            opacity: 0.8;
+            font-size: (root.size - 2px) * Type.k;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A status pill's Send / Cancel: 64 x 28 (app.rs ASK_W counts on it); primary fills with the accent
+component TextButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> hit: true; // as RoundButton's
+    callback clicked;
+    width: 64px;
+    height: 28px;
+    border-radius: 14px;
+    background: primary ? (touch.pressed ? Ink.accent-p : touch.has-hover ? Ink.accent-h : Ink.accent)
+        : (touch.pressed ? Ink.press : touch.has-hover ? Ink.lift : Ink.sel);
+    animate background { duration: 160ms; }
+    Text {
+        text: root.text;
+        color: root.primary ? Ink.on-accent : Ink.t1;
+        font-size: 12.5px * Type.k;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        enabled: root.hit;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A row of the bar's lists (the mic's menu, a Find files row's actions), as menu.css's .opt: 34 px, a 20 px check
+// column, the name; a switch row (.switch, 38 x 22) ends in its switch. A list the keys move in (keys) lights its active
+// row only, and the pointer makes a row active (hovered)
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> picked;
+    in property <string> check; // the check's glyph, 24 x 24
+    in property <bool> checks: true; // false: no check column
+    in property <bool> switch;
+    in property <bool> on;
+    in property <bool> still; // reduce-motion: the knob jumps
+    in property <bool> keys;
+    in property <bool> active;
+    callback clicked;
+    callback hovered;
+    height: 34px;
+    border-radius: 8px;
+    background: (root.keys ? root.active : touch.has-hover) ? Ink.sel : transparent;
+    animate background { duration: root.keys ? 0ms : touch.has-hover ? 90ms : 220ms; }
+    accessible-role: list-item;
+    accessible-label: root.text;
+    accessible-checkable: root.checks;
+    accessible-checked: root.switch ? root.on : root.picked;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 9px;
+        if root.checks: Rectangle {
+            width: 20px;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.check;
+                stroke: Ink.t1;
+                stroke-width: 1.8px;
+                visible: root.picked;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Ink.t1;
+            font-size: 13px * Type.k;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.switch: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 38px;
+                height: 22px;
+                border-radius: 11px;
+                background: root.on ? Ink.accent : Ink.switch-off;
+                animate background { duration: 220ms; }
+                Rectangle {
+                    x: root.on ? 19px : 3px;
+                    y: 3px;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    background: root.on ? Ink.on-accent : Ink.t1;
+                    animate x { duration: root.still ? 0ms : 220ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+                }
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if (self.has-hover) {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// The popup surface of the bar's lists (menu.css .popup): opaque, 1 px rim, 6 px in
+component PopMenu inherits Rectangle {
+    border-radius: 12px;
+    background: Ink.pop;
+    border-width: 1px;
+    border-color: Ink.sel;
+    VerticalLayout {
+        padding: 6px;
+        @children
+    }
+}
+
+// A key as the bar names it (the option to continue a conversation), centred in its row; the look of Jev's Enter
+component Keycap inherits VerticalLayout {
+    in property <string> text;
+    alignment: center;
+    Rectangle {
+        border-radius: 6px;
+        background: Ink.sel;
+        HorizontalLayout {
+            padding-left: 7px;
+            padding-right: 7px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+            Text {
+                text: root.text;
+                color: Ink.t1;
+                font-size: 11.5px * Type.k;
+                font-weight: 600;
+            }
+        }
+    }
+}
+
+component PillLabel inherits Rectangle {
+    in property <string> text;
+    in property <bool> busy;
+    in property <string> verdict;
+    in property <string> pct;
+    in property <string> tone;
+    in property <bool> ask; // Cancel and Send after the text, 6 px from the right edge (app.rs ASK_W)
+    in property <bool> stop; // a pill runs: the × after the text that stops it, 6 px from the right edge (app.rs STOP_W)
+    in property <bool> live: true; // shown: its buttons take clicks (hidden, they stay where it was, faded out, and must not)
+    // 0: the text on one line; else it wraps at wrap-w to that many lines of line-h, the rest elided (pure::status_box)
+    in property <int> lines;
+    in property <length> wrap-w;
+    in property <length> line-h;
+    callback answer(bool);
+    callback stopped;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding-left: root.ask || root.stop ? 10px : 0px;
+        if root.busy: VerticalLayout {
+            alignment: center;
+            Dots { }
+        }
+        if root.text != "" && root.lines == 0: Text {
+            text: root.text;
+            color: Ink.t1;
+            font-size: 13px * Type.k;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if root.text != "" && root.lines > 0: VerticalLayout {
+            alignment: center;
+            Text {
+                width: root.wrap-w;
+                height: root.lines * root.line-h;
+                text: root.text;
+                color: Ink.t1;
+                font-size: 13px * Type.k;
+                font-weight: 600;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+        }
+        if root.verdict != "": VerticalLayout {
+            alignment: center;
+            Verdict {
+                height: 24px;
+                size: 12px;
+                verdict: root.verdict;
+                pct: root.pct;
+                tone: root.tone;
+            }
+        }
+        if root.ask: HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                alignment: center;
+                TextButton {
+                    text: "Cancel";
+                    hit: root.live;
+                    clicked => { root.answer(false); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                TextButton {
+                    text: "Send";
+                    primary: true;
+                    hit: root.live;
+                    clicked => { root.answer(true); }
+                }
+            }
+        }
+        // Iconoir xmark, as the chat panel's close button
+        if root.stop: VerticalLayout {
+            alignment: center;
+            RoundButton {
+                quiet: true;
+                size: 28px;
+                hit: root.live;
+                label: "Cancel";
+                icon: "M 6.758 17.243 L 12.001 12 M 17.244 6.757 L 12.001 12 M 12.001 12 L 6.758 6.757 M 12.001 12 L 17.244 17.243";
+                clicked => { root.stopped(); }
+            }
+        }
+    }
+}
+
+// The volume overlay on its glass (app.rs App::volume, "round" and "bar").
+// Round: the player's icon centred in a 40 px circle on the left (has-icon), then the 88 px circle with the level as a
+// 9 px ring (radius 37) from 12 o'clock around the speaker and the number. Bar: a 40 x 248 capsule filling from the
+// bottom, the number on top and the player's icon at the bottom, dark where the fill is under them.
+component VolumeLook inherits Rectangle {
+    in property <bool> bar;
+    in property <int> level;
+    in property <bool> muted;
+    in property <bool> fresh; // just shown: the level is there at once instead of moving from the last one
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> icon-x; // Iconoir sound-off, sound-low, sound-high (app.rs, from the icon library)
+    in property <string> icon-1;
+    in property <string> icon-2;
+    property <float> lv: root.level;
+    animate lv { duration: root.fresh ? 0ms : 120ms; easing: ease-out; }
+    property <color> ink: root.muted ? Ink.t3 : Ink.t1;
+
+    width: root.bar ? 40px : root.has-icon ? 138px : 88px;
+    height: root.bar ? 248px : 88px;
+
+    if !root.bar && root.has-icon: Image {
+        x: 9px;
+        y: 33px;
+        width: 22px;
+        height: 22px;
+        source: root.icon;
+        image-fit: contain;
+    }
+    if !root.bar: Rectangle {
+        x: root.width - 88px;
+        width: 88px;
+        height: 88px;
+        // Two arcs of half the angle each, so a full ring is two half circles
+        Path {
+            width: 88px;
+            height: 88px;
+            viewbox-width: 88;
+            viewbox-height: 88;
+            visible: root.level > 0;
+            commands: "M 44 7 A 37 37 0 0 1 " + (44 + 37 * sin(root.lv * 1.8deg)) + " " + (44 - 37 * cos(root.lv * 1.8deg))
+                + " A 37 37 0 0 1 " + (44 + 37 * sin(root.lv * 3.6deg)) + " " + (44 - 37 * cos(root.lv * 3.6deg));
+            fill: transparent;
+            stroke: root.muted ? Ink.muted : Ink.accent;
+            stroke-width: 9px;
+            stroke-line-cap: round;
+        }
+        Path {
+            x: 32px;
+            y: 26.5px;
+            width: 24px;
+            height: 24px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.muted || root.level == 0 ? root.icon-x : root.level < 50 ? root.icon-1 : root.icon-2;
+            fill: transparent;
+            stroke: root.ink;
+            stroke-width: self.width * 1.5 / 24;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+        Text {
+            y: 51.5px;
+            width: 88px;
+            height: 16px;
+            text: root.level;
+            color: root.ink;
+            font-size: 12px * Type.k;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if root.bar: Rectangle {
+        property <length> fill-h: root.muted ? 0px : 248px * root.lv / 100;
+        // On the glass: the number (muted: volume-x) 16 px down and the Windows volume's glyph 12 px up
+        if !root.muted: Text {
+            y: 16px;
+            width: 40px;
+            height: 16px;
+            text: root.level;
+            color: Ink.t1;
+            font-size: 12px * Type.k;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if root.muted: Path {
+            x: 12px;
+            y: 16px;
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon-x;
+            fill: transparent;
+            stroke: Ink.t3;
+            stroke-width: self.width * 1.5 / 24;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+        if !root.has-icon: Path {
+            x: 12px;
+            y: 218px;
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon-2;
+            fill: transparent;
+            stroke: Ink.t1;
+            stroke-width: self.width * 1.5 / 24;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+        // The fill: the capsule seen through a clip from its top edge down (the CPU renderer clips to rectangles only),
+        // its top row lightened by white 30 %, and the same text again in the dark ink
+        fill := Rectangle {
+            y: 248px - parent.fill-h;
+            height: parent.fill-h;
+            clip: true;
+            Rectangle {
+                y: -fill.y;
+                width: 40px;
+                height: 248px;
+                border-radius: 20px;
+                background: Ink.accent;
+            }
+            // Not inside the rounded end: there a straight line reads as an edge below the glass
+            if fill.height >= 20px: Rectangle {
+                y: 0px;
+                height: 1px;
+                clip: true;
+                Rectangle {
+                    y: -fill.y;
+                    width: 40px;
+                    height: 248px;
+                    border-radius: 20px;
+                    background: Ink.sheen;
+                }
+            }
+            Text {
+                y: 16px - fill.y;
+                width: 40px;
+                height: 16px;
+                text: root.level;
+                color: Ink.on-accent;
+                font-size: 12px * Type.k;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if !root.has-icon: Path {
+                x: 12px;
+                y: 218px - fill.y;
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon-2;
+                fill: transparent;
+                stroke: Ink.on-accent;
+                stroke-width: self.width * 1.5 / 24;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+        }
+        if root.has-icon: Image {
+            x: 10px;
+            y: 216px;
+            width: 20px;
+            height: 20px;
+            source: root.icon;
+            image-fit: contain;
+        }
+    }
+}
+
+// The art's slot: the album art (its corners already cut round, core/media.rs), else the player's icon on a white 9 %
+// tile, else the tile alone
+component SongArt inherits Rectangle {
+    in property <image> art;
+    in property <bool> has-art;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <length> radius;
+    in property <length> icon-size;
+    if root.has-art: Image {
+        width: root.width;
+        height: root.height;
+        source: root.art;
+        image-fit: fill;
+    }
+    if !root.has-art: Rectangle {
+        border-radius: root.radius;
+        background: Ink.s4;
+        if root.has-icon: Image {
+            width: root.icon-size;
+            height: root.icon-size;
+            source: root.icon;
+            image-fit: contain;
+        }
+    }
+}
+
+// The title and the artist, one line each, cut with …
+component SongText inherits Rectangle {
+    in property <string> title;
+    in property <string> artist;
+    in property <length> title-size: 13px;
+    in property <length> title-h: 17px;
+    height: self.title-h + 16px;
+    Text {
+        y: 0px;
+        width: root.width;
+        height: root.title-h;
+        text: root.title;
+        color: Ink.t1;
+        font-size: root.title-size * Type.k;
+        font-weight: 600;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Text {
+        y: root.title-h;
+        width: root.width;
+        height: 16px;
+        text: root.artist;
+        color: Ink.t2;
+        font-size: 12px * Type.k;
+        font-weight: 500;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+}
+
+// How far the song has played: a 2 px line, track white 14 %, played in the accent (white 28 % muted)
+component SongProgress inherits Rectangle {
+    in property <float> progress;
+    in property <bool> muted;
+    height: 2px;
+    border-radius: 1px;
+    background: Ink.lift;
+    Rectangle {
+        x: 0px;
+        width: parent.width * root.progress;
+        border-radius: 1px;
+        background: root.muted ? Ink.muted : Ink.accent;
+    }
+}
+
+// The song with the volume overlay (app.rs App::volume) on its own glass. Pill:
+// 268 x 56 beside the volume look, unclipping from its side; Card: 304 x 88 in its place, the level as its line;
+// Tray: 184 x 248 (without art 184 x 64) beside it, sliding out. `open` going true plays the way out; `left`: it is
+// on the volume's left, so it comes out of that side.
+component SongView inherits Rectangle {
+    in property <string> look; // "pill", "card", "tray"
+    in property <bool> open;
+    in property <bool> left;
+    in property <bool> bar; // beside the bar: the pill's icon at the bar's 20 px
+    in property <string> title;
+    in property <string> artist;
+    in property <float> progress; // 0..1; below 0: no line
+    in property <image> art;
+    in property <bool> has-art;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> muted;
+    in property <int> level;
+    in property <bool> track; // play / pause or a track change: a card's line is the played share, not the level
+    in property <bool> fresh;
+    in property <string> icon-x;
+    in property <string> icon-1;
+    in property <string> icon-2;
+    in property <string> glyph; // play / pause took effect: Iconoir play or pause (kept while it fades)
+    in property <bool> glyph-shown;
+    in property <bool> still; // reduce-motion: the glyph comes at once, a pill or tray only fades in
+    property <float> lv: root.level;
+    animate lv { duration: root.fresh ? 0ms : 120ms; easing: ease-out; }
+    property <bool> line: root.progress >= 0;
+
+    width: root.look == "pill" ? 268px : root.look == "card" ? 304px : 184px;
+    height: root.look == "pill" ? 56px : root.look == "card" ? 88px : root.has-art ? 248px : 64px;
+
+    // Pill: out of the volume's side, 0 → 268 px in 220 ms after 60 ms (at once with reduce-motion); the text fades in over
+    // the last 120 ms
+    if root.look == "pill": Rectangle {
+        property <length> w: root.open ? 268px : 0px;
+        animate w { duration: root.open && !root.still ? 220ms : 0ms; delay: root.open && !root.still ? 60ms : 0ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+        x: root.left ? 268px - self.w : 0px;
+        width: self.w;
+        height: 56px;
+        clip: true;
+        Rectangle {
+            x: -parent.x;
+            width: 268px;
+            height: 56px;
+            SongArt {
+                x: 8px;
+                y: 8px;
+                width: 40px;
+                height: 40px;
+                radius: 20px;
+                icon-size: root.bar ? 20px : 22px;
+                art: root.art;
+                has-art: root.has-art;
+                icon: root.icon;
+                has-icon: root.has-icon;
+            }
+            Rectangle {
+                x: 60px;
+                width: 188px;
+                opacity: root.open ? 1 : 0;
+                animate opacity { duration: root.open ? 120ms : 0ms; delay: root.open ? 160ms : 0ms; easing: ease-out; }
+                SongText {
+                    y: root.line ? 8px : 11.5px;
+                    width: parent.width;
+                    title: root.title;
+                    artist: root.artist;
+                }
+                if root.line: SongProgress {
+                    y: 46px;
+                    width: parent.width;
+                    progress: root.progress;
+                    muted: root.muted;
+                }
+            }
+        }
+    }
+
+    // Card: the level as its line: the speaker, a 3 px line, the number; after a track change the played share, 2 px across
+    // the text column (none without a length). The text's top and the row's foot line up with the art's, 12 px in.
+    if root.look == "card": Rectangle {
+        property <color> ink: root.muted ? Ink.t3 : Ink.t1;
+        SongArt {
+            x: 12px;
+            y: 12px;
+            width: 64px;
+            height: 64px;
+            radius: 16px;
+            icon-size: 32px;
+            art: root.art;
+            has-art: root.has-art;
+            icon: root.icon;
+            has-icon: root.has-icon;
+        }
+        // Play / pause took effect: its glyph on the dark round a thumbnail's button has, in the art's middle, in 140 ms
+        // (at once with reduce-motion), out with the card
+        Rectangle {
+            x: 12px + 16px;
+            y: 12px + 16px;
+            width: 32px;
+            height: 32px;
+            border-radius: 16px;
+            background: Ink.over-thumb;
+            opacity: root.glyph-shown ? 1 : 0;
+            animate opacity { duration: root.still ? 0ms : 140ms; easing: ease-out; }
+            if root.glyph != "": Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.glyph;
+                fill: Ink.t1;
+                stroke: Ink.t1;
+                stroke-width: self.width * 1.5 / 24;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+        }
+        SongText {
+            x: 88px;
+            y: 12px;
+            width: 200px;
+            title-size: 14px;
+            title-h: 18px;
+            title: root.title;
+            artist: root.artist;
+        }
+        if root.track && root.line: SongProgress {
+            x: 88px;
+            y: 67px;
+            width: 200px;
+            progress: root.progress;
+            muted: root.muted;
+        }
+        Path {
+            visible: !root.track;
+            x: 88px;
+            y: 60px;
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.muted || root.level == 0 ? root.icon-x : root.level < 50 ? root.icon-1 : root.icon-2;
+            fill: transparent;
+            stroke: parent.ink;
+            stroke-width: self.width * 1.5 / 24;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+        Rectangle {
+            visible: !root.track;
+            x: 112px;
+            y: 66.5px;
+            width: 144px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: Ink.lift;
+            Rectangle {
+                x: 0px;
+                width: parent.width * root.lv / 100;
+                border-radius: 1.5px;
+                background: root.muted ? Ink.muted : Ink.accent;
+            }
+        }
+        Text {
+            visible: !root.track;
+            x: 264px;
+            y: 60px;
+            width: 24px;
+            height: 16px;
+            text: root.level;
+            color: parent.ink;
+            font-size: 12px * Type.k;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+
+    // Tray: from behind the volume 80 ms later, 24 px and clear → in place in 240 ms, cut at its own edge (only fading in
+    // with reduce-motion)
+    if root.look == "tray": Rectangle {
+        clip: true;
+        property <length> dx: root.open || root.still ? 0px : root.left ? 24px : -24px;
+        animate dx { duration: root.open ? 240ms : 0ms; delay: root.open ? 80ms : 0ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+        Rectangle {
+            x: parent.dx;
+            opacity: root.open ? 1 : 0;
+            animate opacity { duration: root.open ? 240ms : 0ms; delay: root.open ? 80ms : 0ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+            if root.has-art: SongArt {
+                x: 12px;
+                y: 12px;
+                width: 160px;
+                height: 160px;
+                radius: 8px;
+                art: root.art;
+                has-art: true;
+            }
+            SongText {
+                x: root.has-art ? 12px : 16px;
+                y: root.has-art ? 184px : root.line ? 11.5px : 15.5px;
+                width: root.has-art ? 160px : 152px;
+                title: root.title;
+                artist: root.artist;
+            }
+            if root.line: SongProgress {
+                x: root.has-art ? 12px : 16px;
+                y: root.has-art ? 234px : 50.5px;
+                width: root.has-art ? 160px : 152px;
+                progress: root.progress;
+                muted: root.muted;
+            }
+        }
+    }
+}
+
+// A ring pill's icon, name and a dial's number, centred; dark: in the accent's ink (over a hovered dial's fill)
+component PillContent inherits HorizontalLayout {
+    in property <Pill> p;
+    in property <length> icon-size;
+    in property <bool> dark;
+    padding: 0;
+    alignment: center;
+    spacing: 8px * p.scale;
+    if p.has-img: VerticalLayout {
+        alignment: center;
+        Image {
+            width: root.icon-size;
+            height: root.icon-size;
+            source: p.img;
+            image-fit: contain;
+        }
+    }
+    if !p.has-img && p.icon != "": VerticalLayout {
+        alignment: center;
+        Path {
+            width: root.icon-size;
+            height: root.icon-size;
+            viewbox-width: p.icon-box;
+            viewbox-height: p.icon-box;
+            commands: p.icon;
+            fill: p.icon-stroke ? transparent : root.dark ? Ink.on-accent : p.hot ? Ink.hot : p.icon-color;
+            animate fill { duration: 140ms; }
+            // Library icons: 2 px at 24 px (bolder than Iconoir's 1.5 over glass; settings.css .rpill .lic), so the line
+            // keeps its weight at any size
+            stroke: !p.icon-stroke ? transparent : root.dark ? Ink.on-accent : p.hot ? Ink.hot : p.icon-own ? p.icon-color : Ink.t1;
+            animate stroke { duration: 140ms; }
+            stroke-width: p.icon-stroke ? self.width * 2.0 / 24 : 0px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+    }
+    if !p.has-img && p.icon == "" && p.initial != "": VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.icon-size;
+            height: root.icon-size;
+            border-radius: self.width / 2;
+            background: Ink.s3;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: p.initial;
+                color: root.dark ? Ink.on-accent : p.hot ? Ink.hot : Ink.t1;
+                animate color { duration: 140ms; }
+                font-size: round(root.icon-size * 0.6 / 1px) * 1px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // No label (a pill without a name): no Text, so the layout's spacing doesn't push the icon off centre
+    if !p.icon-only && p.label != "" && !p.rtl: Text {
+        text: p.label;
+        color: root.dark ? Ink.on-accent : p.hot ? Ink.hot : Ink.t1;
+        animate color { duration: 140ms; }
+        font-size: round(26 * p.scale * Type.k) / 2 * 1px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: p.elide ? TextOverflow.elide : TextOverflow.clip;
+    }
+    // A right-to-left name too long for its room overflows to the left, where Slint neither elides nor clips it (it ran
+    // over the icon): its start shown, cut at the left edge, after … when the pill elides
+    if !p.icon-only && p.label != "" && p.rtl: Rectangle {
+        property <bool> cut: p.elide && rtl-name.preferred-width > self.width + 0.5px;
+        min-width: 0px;
+        preferred-width: rtl-name.preferred-width;
+        max-width: rtl-name.preferred-width;
+        rtl-dots := Text {
+            x: 0px;
+            width: cut ? self.preferred-width : 0px;
+            height: parent.height;
+            visible: cut;
+            text: "…";
+            color: root.dark ? Ink.on-accent : p.hot ? Ink.hot : Ink.t1;
+            animate color { duration: 140ms; }
+            font-size: round(26 * p.scale * Type.k) / 2 * 1px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            x: rtl-dots.width;
+            width: parent.width - self.x;
+            clip: true;
+            rtl-name := Text {
+                x: parent.width - self.width;
+                width: self.preferred-width;
+                height: parent.height;
+                text: p.label;
+                color: root.dark ? Ink.on-accent : p.hot ? Ink.hot : Ink.t1;
+                animate color { duration: 140ms; }
+                font-size: round(26 * p.scale * Type.k) / 2 * 1px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+    }
+    // A dial's number after its name (an icon-only one and a sphere's disc show only the fill; its caption has the
+    // number)
+    if p.dial && !p.icon-only && p.label != "" && p.level-text != "": Text {
+        text: p.level-text;
+        color: root.dark ? Ink.on-accent : p.hot ? Ink.t1 : Ink.t2;
+        animate color { duration: 140ms; }
+        font-size: round(26 * p.scale * Type.k) / 2 * 1px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+export component Overlay inherits Window {
+    in property <[Pill]> pills;
+    in property <bool> pills-shown;
+    in property <float> ring-speed: 1; // settings rings[].look.ms as a factor (pure::ring_speed)
+    in property <bool> reduce-motion; // settings reduceMotion (store::reduced_motion): a dial's fill jumps (N12)
+    // A sphere ring's caption (its own pill row, app.rs sphere_caption): the name, measured for its glass
+    in property <string> caption-text;
+    out property <length> caption-text-width: caption-measure.preferred-width;
+    // A hovered icon-only pill's name tag (look.hoverName, app.rs name_tag): its name, measured for its glass, and the
+    // box the name sits in
+    in property <string> tag-text;
+    out property <length> tag-text-width: tag-measure.preferred-width;
+    in property <length> tag-x;
+    in property <length> tag-y;
+    in property <length> tag-w;
+    in property <length> tag-h;
+    in property <bool> tag-shown;
+    callback pill-clicked(int); // a sub ring's back arrow is the row after its pills' (app.rs Ring::back)
+    callback pill-edit(int); // right click: the pill's editor in Settings (clipboard history's ring: pin or unpin)
+    in property <string> icon-pin; // Iconoir pin (app.rs, from the icon library): a pinned copy's badge
+
+    in property <bool> prompt-shown;
+    // From the bar's open until its text fades in (prompt-shown): the input and the bar's keys (Enter, the list's) work
+    // meanwhile (app.rs bar_takes_keys)
+    in property <bool> prompt-typing;
+    private property <bool> prompt-keys: root.prompt-shown || root.prompt-typing;
+    in property <length> prompt-x;
+    in property <length> prompt-y;
+    in property <length> prompt-w;
+    in property <length> prompt-h;
+    in property <string> hint;
+    in-out property <string> prompt-text;
+    out property <length> prompt-text-height: field.text-h; // wrapped text (and words not final yet): the bar grows to fit
+    callback submit(string);
+    callback cancel();
+    callback prompt-edited();
+    callback chord-key(string) -> bool; // the key typed this text is the held hotkey's trigger (hook.rs chord_text)
+
+    // A Jev step in mode "answer" before the AI: 1 = checking (a line runs out to where the answer lands), 2 = answered
+    // (Enter runs the steps after it, i.e. asks the AI)
+    in property <int> jev-state;
+    in property <string> jev-verdict;
+    in property <string> jev-pct;
+    in property <string> jev-tone;
+    in property <string> jev-ask;
+
+    // Find files (a pill with a files step): the bar's text is searched as it's typed and the results show under it,
+    // find-h tall (app.rs fit_bar); a row is 50 px (app.rs FIND_ROW), the "More matches" line before row find-more
+    // 30 px (FIND_MORE). find-gen names the list on screen: a click on an older one is ignored (app.rs).
+    in property <bool> find-shown;
+    in property <[FileRow]> find-rows;
+    in property <int> find-gen;
+    in property <int> find-picked;
+    in property <int> find-more: -1;
+    in property <int> find-copied: -1; // that row's copy button shows a tick for a moment
+    in property <length> find-h;
+    in-out property <length> find-scroll; // the list's content-y (0 or less)
+    in property <bool> find-busy;
+    in property <string> find-note;   // instead of rows: why there are none
+    in property <string> find-sub;
+    in property <string> find-action; // a button after the note (Open Settings)
+    in property <string> icon-open; // Iconoir open-new-window, copy and check (app.rs, from the icon library)
+    in property <string> icon-copy;
+    in property <string> icon-check;
+    callback find-move(string);
+    callback find-open(int, int, bool); // a click: row, gen, show it in its folder (a row) or open it (its open button)
+    callback find-copy(int, int);
+    callback find-key(string); // "enter", "ctrl+enter", "copy" (Ctrl+C), "tab" for the picked row (app.rs find_pick)
+    callback find-act();
+    callback find-hover(); // the pointer came onto a row: the list keeps its order from now on (app.rs find_rank)
+    // A row's actions (app.rs find_acts): Ctrl+K (row -1: the picked one; again closes it) or a right click on a row
+    // opens its list at acts-x/y; the keys move in it, Enter or a click runs one, Escape or a click elsewhere on the bar
+    // closes it (find-away). F2 (or its Rename) edits the name in row find-renaming; Ctrl+Z after a Delete restores it.
+    callback find-acts(int, int);
+    in property <bool> acts-shown;
+    in property <length> acts-x;
+    in property <length> acts-y;
+    in property <[string]> acts-rows;
+    in property <int> acts-picked;
+    callback acts-move(string);
+    callback acts-run(int); // -1: the active row (Enter)
+    callback acts-hover(int);
+    callback find-away();
+    in property <int> find-renaming: -1;
+    in-out property <string> find-rename-text;
+    callback find-rename();
+    callback rename-done(string);
+    callback rename-cancel();
+    in property <bool> find-undo; // a delete in this bar may be restored: Ctrl+Z is the bar's, not the text's
+    callback find-restore();
+
+    // The preview panel beside the bar (app.rs peek_*): the picked row as it
+    // looks, while the eye is on (F1 or the picked row's eye). peek-kind: "picture", "page" (a PDF's first page),
+    // "lines", "entries" (a folder's), "icon" (nothing to show but the row's icon), "" (still being made: empty)
+    in property <bool> peek-shown;
+    in property <bool> peek-on;
+    in property <length> peek-x;
+    in property <length> peek-y;
+    in property <length> peek-w;
+    in property <length> peek-h;
+    in property <string> peek-kind;
+    in property <image> peek-image;
+    in property <string> peek-line; // under a picture (its size · when taken) or a page (1 / pages)
+    in property <[PeekLine]> peek-lines;
+    in property <[PeekEntry]> peek-entries;
+    in property <string> peek-name;
+    in property <string> peek-glyph;
+    in property <image> peek-icon;
+    in property <bool> peek-has-icon;
+    in property <string> icon-eye;
+    callback find-peek();
+
+    // A bar that may continue a recent conversation (app.rs Cont): the option under the text, in the Find files list's
+    // place (find-h tall), after an Enter on a text that continues one. Enter again or a click continues (cont-go), Left
+    // sends it as a new conversation (cont-new), Escape hides it (app.rs, Msg::Cancel).
+    in property <bool> cont-shown;
+    in property <string> cont-title;
+    in property <string> cont-model; // the conversation's model's name ("": not known)
+    in property <string> icon-corner; // Iconoir long-arrow-down-right (app.rs, from the icon library)
+    callback cont-go();
+    callback cont-new();
+
+    // Attachments: chips above the text (the bar grows by chips-h), the paperclip, Ctrl+V and remove
+    in property <[Chip]> chips;
+    in property <length> chips-h;
+    in property <bool> chips-blocked; // a red chip: nothing can be sent
+    in property <bool> attach-shown;
+    callback attach();
+    callback paste-files() -> bool; // true: the clipboard held files or a bitmap, attached instead of pasted
+    callback remove-chip(int);
+
+    // Voice input's mic (app.rs mic_paint, core/voice BarMic): the main
+    // button ("send", "mic", "stop", "warn": not enough memory, "blocked": the mic is blocked in Windows), the quiet mic
+    // between the paperclip and Send ("": none), the running wave left of the paperclip (bars 0-1, 0: silence, a dot),
+    // what follows the text (mic-mark 1: three dots while the model loads, 2: a pulsing dot while it catches up), the
+    // text with the words not final yet after it, drawn dimmer under the text (mic-ghost, "": none), an error's hint
+    in property <string> mic-main: "send";
+    in property <string> mic-quiet;
+    in property <bool> mic-wave-shown;
+    in property <[float]> mic-wave;
+    in property <int> mic-mark;
+    in property <string> mic-ghost;
+    in property <string> mic-hint;
+    in property <string> icon-mic; // Iconoir microphone, microphone-mute, microphone-warning (app.rs)
+    in property <string> icon-mic-off;
+    in property <string> icon-mic-warn;
+    callback mic-click();
+    callback mic-press(bool); // the mouse button went down (true) or up on the mic: Hold to record
+    callback mic-menu();      // a right click on the mic
+    // The mic's menu (app.rs mic_menu): the microphones, a hairline, Hold to record; a click elsewhere closes it
+    in property <bool> menu-shown;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <[MicRow]> menu-rows;
+    in property <bool> menu-hold;
+    callback menu-pick(int);
+    callback menu-hold-toggle();
+    callback menu-close();
+    // Where the text (or the words after it) ends, for mic-mark: set by mic-end
+    property <length> mic-end-x;
+    property <length> mic-end-y;
+
+    in property <bool> status-shown;
+    in property <length> status-x;
+    in property <length> status-y;
+    in property <length> status-w;
+    in property <length> status-h;
+    in property <string> status-text;
+    in property <bool> status-busy;
+    in property <string> status-verdict;
+    in property <string> status-pct;
+    in property <string> status-tone;
+    in property <bool> status-ask; // Send / Cancel (a pill about to send copied files, app.rs App::ask)
+    in property <bool> status-stop; // the busy pill's × while a pill runs (app.rs App::set_running)
+    in property <int> status-lines; // 0: one line; else wrapped at status-wrap-w (app.rs show_status_text)
+    in property <length> status-wrap-w;
+    callback status-answer(bool);
+    callback stop-runs;
+    out property <length> status-text-width: status-measure.preferred-width;
+    out property <length> status-line-h: status-measure.preferred-height;
+    out property <length> status-wrap-h: status-wrap-measure.preferred-height;
+    out property <length> status-verdict-width: verdict-measure.preferred-width;
+
+    // The volume overlay (app.rs App::volume): its top left, the look (media.volumeLook) and the change as done
+    in property <bool> volume-shown;
+    in property <length> volume-x;
+    in property <length> volume-y;
+    in property <bool> volume-bar;
+    in property <int> volume-level;
+    in property <bool> volume-muted;
+    in property <bool> volume-fresh;
+    in property <image> volume-icon;
+    in property <bool> volume-has-icon;
+    in property <string> icon-volume-x;
+    in property <string> icon-volume-1;
+    in property <string> icon-volume-2;
+    // The song with it (media.showSong; app.rs App::volume): its look and top left; volume-hidden: a card in the volume
+    // look's place; volume-no-chip: a round beside a pill, which names the player itself
+    in property <bool> song-shown;
+    in property <bool> song-open;
+    in property <string> song-look;
+    in property <length> song-x;
+    in property <length> song-y;
+    in property <bool> song-left;
+    in property <string> song-title;
+    in property <string> song-artist;
+    in property <float> song-progress;
+    in property <image> song-art;
+    in property <bool> song-has-art;
+    in property <bool> song-track;
+    in property <string> song-glyph;
+    in property <bool> song-glyph-shown;
+    in property <bool> volume-hidden;
+    in property <bool> volume-no-chip;
+
+    public function focus-prompt() {
+        // The input keeps the focus from the last bar, so focus() alone would be a no-op and its caret,
+        // hidden when the window lost activation, would stay hidden until the first keystroke
+        input.clear-focus();
+        input.focus();
+    }
+
+    // A query the bar opened on (Find files: the selection), all selected, so typing replaces it
+    public function select-prompt() {
+        input.select-all();
+    }
+
+    // The caret, a byte offset into prompt-text (app.rs puts a final's words there)
+    public pure function prompt-caret() -> int {
+        input.cursor-position-byte-offset
+    }
+
+    public function set-prompt-caret(at: int) {
+        input.set-selection-offsets(at, at);
+    }
+
+    // A row's rename starts: its field takes the keys, the first n bytes (the name without its extension) selected
+    public function rename-start(n: int) {
+        rename.focus();
+        rename.set-selection-offsets(0, n);
+    }
+
+    // mic-mark goes after the ghost's end, `n` bytes in (its text, or the bar's when there's no ghost): the caret put there
+    // says where it is
+    public function mic-end(n: int) {
+        ghost.set-selection-offsets(n, n);
+    }
+
+    // The mic's presses (Hold to record) and its right click (the menu)
+    function mic-pointer(e: PointerEvent) {
+        if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+            root.mic-press(true);
+        } else if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+            root.mic-press(false);
+        } else if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+            root.mic-menu();
+        }
+    }
+
+    title: "Rondell";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: "Geist";
+    default-font-weight: 500;
+
+    // Draws nothing: moved, it repaints its old and new box (app.rs update_region, pure::repaint_box), so a part new to
+    // the window's region never shows what was drawn there before it was clipped out
+    in property <length> repaint-x;
+    in property <length> repaint-y;
+    in property <length> repaint-w;
+    in property <length> repaint-h;
+    Rectangle {
+        x: root.repaint-x;
+        y: root.repaint-y;
+        width: root.repaint-w;
+        height: root.repaint-h;
+        // a fill, even a clear one: without it this is an Empty, whose box is 0 x 0 and repaints nothing
+        background: Ink.t1.transparentize(100%);
+    }
+
+    status-measure := Text {
+        x: -2000px;
+        text: root.status-text;
+        font-size: 13px * Type.k;
+        font-weight: 600;
+        opacity: 0;
+    }
+
+    status-wrap-measure := Text {
+        x: -2000px;
+        width: root.status-wrap-w;
+        text: root.status-text;
+        wrap: word-wrap;
+        font-size: 13px * Type.k;
+        font-weight: 600;
+        opacity: 0;
+    }
+
+    caption-measure := Text {
+        x: -2000px;
+        text: root.caption-text;
+        font-size: 13px * Type.k;
+        font-weight: 600;
+        opacity: 0;
+    }
+
+    tag-measure := Text {
+        x: -2000px;
+        text: root.tag-text;
+        font-size: round(26 * Type.k) / 2 * 1px;
+        font-weight: 600;
+        opacity: 0;
+    }
+
+    verdict-measure := Text {
+        x: -2000px;
+        text: root.status-verdict + "  " + root.status-pct;
+        font-size: 12px * Type.k;
+        font-weight: 600;
+        opacity: 0;
+    }
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+        // Enter sends (even empty: the pill decides what that means) unless a chip is red; Shift+Enter adds a line break
+        capture-key-pressed(event) => {
+            // A hotkey held over the bar (Alt+0) reaches it too: raw input can't swallow it, so its key types nothing
+            if (root.chord-key(event.text)) {
+                return accept;
+            }
+            // A row's name being edited has the keys (Enter: its field's accepted); Escape gives it up
+            if (root.find-renaming >= 0) {
+                if (event.text == Key.Escape) {
+                    root.rename-cancel();
+                    return accept;
+                }
+                return reject;
+            }
+            // Find files: the keys move in the list, Enter shows the file in its folder (Ctrl+Enter opens it), Ctrl+C
+            // copies the path unless text is selected in the bar
+            // (Rondell does them for the list the text asks for: app.rs find_key). Only plain keys move, so Shift+Home and
+            // the like still select in the text.
+            if (root.find-shown && root.prompt-keys) {
+                if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt && (event.text == "k" || event.text == "K")) {
+                    root.find-acts(-1, root.find-gen);
+                    return accept;
+                }
+                // A row's actions list: the keys move in it and Enter runs one (Escape: key-pressed's cancel)
+                if (root.acts-shown && event.text == Key.Return) {
+                    root.acts-run(-1);
+                    return accept;
+                }
+                if (root.acts-shown && !event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                    if (event.text == Key.UpArrow) { root.acts-move("up"); return accept; }
+                    if (event.text == Key.DownArrow) { root.acts-move("down"); return accept; }
+                    if (event.text == Key.PageUp) { root.acts-move("pgup"); return accept; }
+                    if (event.text == Key.PageDown) { root.acts-move("pgdn"); return accept; }
+                    if (event.text == Key.Home) { root.acts-move("home"); return accept; }
+                    if (event.text == Key.End) { root.acts-move("end"); return accept; }
+                }
+                if (event.text == Key.F2 && !event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt) {
+                    root.find-rename();
+                    return accept;
+                }
+                if (root.find-undo && event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt && (event.text == "z" || event.text == "Z")) {
+                    root.find-restore();
+                    return accept;
+                }
+                if (event.text == Key.Return) {
+                    root.find-key(event.modifiers.control ? "ctrl+enter" : "enter");
+                    return accept;
+                }
+                if (event.text == Key.F1) {
+                    root.find-peek();
+                    return accept;
+                }
+                if (!event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                    if (event.text == Key.UpArrow) { root.find-move("up"); return accept; }
+                    if (event.text == Key.DownArrow) { root.find-move("down"); return accept; }
+                    if (event.text == Key.PageUp) { root.find-move("pgup"); return accept; }
+                    if (event.text == Key.PageDown) { root.find-move("pgdn"); return accept; }
+                    if (event.text == Key.Home) { root.find-move("home"); return accept; }
+                    if (event.text == Key.End) { root.find-move("end"); return accept; }
+                    if (event.text == Key.Tab) { root.find-key("tab"); return accept; }
+                }
+                if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt && (event.text == "c" || event.text == "C")
+                    && input.cursor-position-byte-offset == input.anchor-position-byte-offset) {
+                    root.find-key("copy");
+                    return accept;
+                }
+            }
+            // The option to continue a conversation shows: plain Left sends the text as a new one (else it moves the caret)
+            if (root.cont-shown && root.prompt-keys && event.text == Key.LeftArrow
+                && !event.modifiers.shift && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta) {
+                root.cont-new();
+                return accept;
+            }
+            if (event.text == Key.Return && !event.modifiers.shift && root.prompt-keys) {
+                if (!root.chips-blocked) {
+                    root.submit(input.text);
+                }
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "v" || event.text == "V") && root.prompt-keys && root.attach-shown) {
+                if (root.paste-files()) {
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        for p[i] in root.pills: Rectangle {
+            x: p.x;
+            y: p.y;
+            width: p.w;
+            height: p.h;
+            // Each label comes in with its pill (p.fade, set every tick, so at once); they all fade as the ring closes
+            opacity: root.pills-shown ? p.fade : 0;
+            animate opacity { duration: root.pills-shown ? 0ms : 140ms / root.ring-speed; easing: ease-out; }
+
+            // Alone in its circle the icon is 0.4075 of it (19 px in the default 46 px circle; app.rs only_icon_px)
+            // A sphere's sizes go in half px, so the glyphs aren't drawn anew at every size it passes through
+            property <length> icon-size: p.icon-only ? round(p.h * 0.4075 / 1px) * 1px : round(32 * p.scale) / 2 * 1px;
+            // A dial's level inside its glass (which leans with the label: dx, dy): the accent at 30 %, deeper while
+            // hovered, a line where it ends; it moves 120 ms ease-out as the level changes (at once with reduce-motion).
+            // A long pill fills from the left, a round one (icon only, a sphere's disc) from the bottom. It is drawn under
+            // the icon, name and number, and its line stops short of them (`band`, `hole`), so it never crosses them.
+            // (The software renderer clips to straight edges only: the pill's own shape, cut at the level.)
+            property <length> pill-w: self.width;
+            property <length> pill-h: self.height;
+            // An eliding row (Pill.elide) keeps this much room either side, so a cut name stops short of the edge; a row
+            // without a name (an icon alone, a sphere's disc) none, or it's narrower than the icon and pushes it right
+            property <length> row-in: p.elide && !p.icon-only && p.label != "" ? 16px * p.scale : 0px;
+            property <bool> dial-up: self.width <= self.height + 0.5px;
+            property <length> dial-at: (dial-up ? self.height : self.width) * clamp(p.level, 0, 1);
+            animate dial-at { duration: root.reduce-motion ? 0ms : 120ms; easing: ease-out; }
+            // Hovered, the content over the fill is drawn again in the accent's ink, cut to the fill (and the light copy
+            // to the rest), as on a primary button
+            property <bool> dial-split: p.dial && p.level >= 0 && p.hot;
+            if p.dial && p.level >= 0: fill := Rectangle {
+                x: p.dx;
+                y: p.dy;
+                width: parent.width;
+                height: parent.height;
+                property <bool> up: dial-up;
+                property <length> r: min(self.width, self.height) / 2;
+                property <length> at: dial-at;
+                // the content's height across a long pill (icon or text line) and the icon's room across a round one
+                property <length> band: max(icon-size, round(26 * p.scale * Type.k) / 2 * 1px * 1.4) + 4px;
+                property <length> hole: icon-size + 6px;
+                Rectangle {
+                    x: 0;
+                    y: fill.up ? fill.height - fill.at : 0;
+                    width: fill.up ? fill.width : fill.at;
+                    height: fill.up ? fill.at : fill.height;
+                    clip: true;
+                    Rectangle {
+                        x: 0;
+                        y: fill.up ? fill.at - fill.height : 0;
+                        width: fill.width;
+                        height: fill.height;
+                        border-radius: fill.r;
+                        background: p.hot ? Ink.dial-hot : Ink.dial;
+                        animate background { duration: 140ms; }
+                    }
+                }
+                // A long pill's edge: where the glass is straight (not in the round ends), above and below the content
+                if !fill.up && fill.at > fill.r && fill.at < fill.width - fill.r: Rectangle {
+                    x: fill.at - 1.5px;
+                    width: 1.5px;
+                    height: max(0px, (fill.height - fill.band) / 2);
+                    y: 0;
+                    background: Ink.dial-line;
+                }
+                if !fill.up && fill.at > fill.r && fill.at < fill.width - fill.r: Rectangle {
+                    x: fill.at - 1.5px;
+                    width: 1.5px;
+                    height: max(0px, (fill.height - fill.band) / 2);
+                    y: fill.height - self.height;
+                    background: Ink.dial-line;
+                }
+                // A round one's: across the circle at that height (its chord), either side of the icon
+                property <length> half: sqrt(max(0, (fill.r * fill.r - (fill.height - fill.at - fill.r) * (fill.height - fill.at - fill.r)) / 1px / 1px)) * 1px - 2px;
+                if fill.up && fill.at > 2px && fill.at < fill.height - 2px: Rectangle {
+                    y: fill.height - fill.at;
+                    height: 1.5px;
+                    x: fill.r - fill.half;
+                    width: max(0px, fill.half - fill.hole / 2);
+                    background: Ink.dial-line;
+                }
+                if fill.up && fill.at > 2px && fill.at < fill.height - 2px: Rectangle {
+                    y: fill.height - fill.at;
+                    height: 1.5px;
+                    x: fill.r + fill.hole / 2;
+                    width: max(0px, fill.half - fill.hole / 2);
+                    background: Ink.dial-line;
+                }
+            }
+            // The content, cut to the part the fill doesn't cover while split (a long pill's right, a round one's top)
+            Rectangle {
+                x: dial-split && !dial-up ? p.dx + dial-at : 0;
+                y: 0; // (unset, a smaller child is centred)
+                width: dial-split && !dial-up ? max(0px, parent.width - dial-at) : parent.width;
+                height: dial-split && dial-up ? max(0px, p.dy + parent.height - dial-at) : parent.height;
+                clip: dial-split;
+                PillContent {
+                    x: p.dx - parent.x + row-in;
+                    y: p.dy;
+                    width: pill-w - 2 * row-in;
+                    height: pill-h;
+                    p: p;
+                    icon-size: icon-size;
+                }
+            }
+            if dial-split: Rectangle {
+                x: dial-up ? 0 : p.dx;
+                y: dial-up ? p.dy + parent.height - dial-at : 0;
+                width: dial-up ? parent.width : dial-at;
+                height: dial-up ? dial-at : parent.height;
+                clip: true;
+                PillContent {
+                    x: p.dx - parent.x + row-in;
+                    y: p.dy - parent.y;
+                    width: pill-w - 2 * row-in;
+                    height: pill-h;
+                    p: p;
+                    icon-size: icon-size;
+                    dark: true;
+                }
+            }
+            // A pinned copy's badge: 10 px, inside the glass on its top right (the round end's 45°, 6 px in from its
+            // edge, so a circle's and a long pill's sit alike, clear of an icon alone), riding the lean with the content
+            if p.pinned: Path {
+                property <length> r: min(parent.width, parent.height) / 2;
+                width: 10px * p.scale;
+                height: self.width;
+                x: p.dx + parent.width - r + (r - 6px * p.scale) * 0.7071 - self.width / 2;
+                y: p.dy + r - (r - 6px * p.scale) * 0.7071 - self.height / 2;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon-pin;
+                fill: transparent;
+                stroke: p.hot ? Ink.hot : Ink.t2;
+                animate stroke { duration: 140ms; }
+                stroke-width: self.width * 2.0 / 24;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.pill-clicked(i); }
+                // On the button's release: a press that closed the ring would leave the release (and a context
+                // menu) to the window underneath
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                        root.pill-edit(i);
+                    }
+                }
+            }
+        }
+
+        // A hovered icon-only pill's name tag over its glass (app.rs name_tag): only the name, no TouchArea (a click on it
+        // is no pick); fading in and out with the glass
+        Text {
+            x: root.tag-x;
+            y: root.tag-y;
+            width: root.tag-w;
+            height: root.tag-h;
+            text: root.tag-text;
+            color: Ink.t1;
+            font-size: round(26 * Type.k) / 2 * 1px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            opacity: root.tag-shown ? 1 : 0;
+            animate opacity { duration: 120ms; easing: ease-out; }
+        }
+
+        Rectangle {
+            x: root.prompt-x;
+            y: root.prompt-y;
+            width: root.prompt-w;
+            height: root.prompt-h;
+            opacity: root.prompt-shown ? 1 : 0;
+            // Closing fades out at once with the glass (app.rs fold: 100 ms)
+            animate opacity { duration: root.prompt-shown ? 160ms : 100ms; easing: ease-out; }
+            // Spring's open: the content comes in from 10 px right, only fading with
+            // reduce-motion; the close doesn't move
+            property <length> slide: root.prompt-shown || root.reduce-motion ? 0px : 10px;
+            animate slide { duration: root.prompt-shown ? 300ms : 0ms; delay: root.prompt-shown ? 0ms : 120ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+
+            for c[i] in root.chips: Rectangle {
+                x: c.x;
+                y: c.y;
+                width: c.w;
+                height: c.h;
+                border-radius: 12px;
+                background: c.error != "" ? Ink.err-fill : Ink.s3;
+                border-width: 1px;
+                border-color: c.error != "" ? Ink.err-rim : Ink.line;
+
+                // The thumbnail comes with its corners rounded (attach.rs cuts them out)
+                if c.has-thumb: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: c.thumb;
+                    image-fit: cover;
+                }
+
+                if !c.has-thumb: HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 32px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            border-radius: 8px;
+                            background: c.error != "" ? Ink.err-tile : Ink.sel;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: c.glyph;
+                                stroke: c.error != "" ? Ink.err-glyph : Ink.t1;
+                                stroke-width: 1.8px;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: c.name;
+                            color: Ink.t1;
+                            font-size: 13px * Type.k;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: c.error != "" ? c.error : c.detail;
+                            color: c.error != "" ? Ink.err-ink : Ink.t2;
+                            font-size: 11.5px * Type.k;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 20px;
+                    height: 20px;
+                    x: parent.width - self.width - (c.has-thumb ? 4px : 8px);
+                    y: c.has-thumb ? 4px : (parent.height - self.height) / 2;
+                    border-radius: 10px;
+                    background: remove.has-hover ? Ink.over-thumb-h : (c.has-thumb ? Ink.over-thumb : Ink.s3);
+                    animate background { duration: 120ms; }
+                    Path {
+                        width: 14px;
+                        height: 14px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 6.758 17.243 L 12.001 12 M 17.244 6.757 L 12.001 12 M 12.001 12 L 6.758 6.757 M 12.001 12 L 17.244 17.243";
+                        stroke: Ink.hot;
+                        stroke-width: 1.5px; // as RoundButton's
+                    }
+                    remove := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.remove-chip(i); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                x: parent.slide;
+                y: root.chips-h;
+                width: parent.width;
+                height: parent.height - root.chips-h - root.find-h;
+                padding-left: 18px;
+                padding-right: 4px;
+                spacing: 4px;
+
+                field := Rectangle {
+                    horizontal-stretch: 1;
+                    clip: true;
+                    // The text's top: one line sits in the middle, more lines start 10 px down (app.rs fit_bar). The
+                    // words not final yet (ghost) wrap as the text does, so both start at the same top.
+                    property <length> text-h: max(input.preferred-height, ghost.preferred-height);
+                    property <length> text-y: (self.height - self.text-h) / 2;
+                    property <length> line-h: input.font-metrics.ascent - input.font-metrics.descent;
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.mic-hint != "" ? root.mic-hint : root.hint;
+                        color: Ink.t2;
+                        font-size: 14px * Type.k;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        opacity: input.text == "" && root.mic-ghost == "" && root.mic-main != "stop" ? 1 : 0;
+                        animate opacity { duration: 120ms; }
+                    }
+
+                    // The text and the words not final yet after it, dimmer, under the text (whose glyphs cover its
+                    // own); without them it draws nothing and only says where the text ends (mic-end)
+                    ghost := TextInput {
+                        y: parent.text-y;
+                        width: parent.width;
+                        height: max(0px, parent.height - parent.text-y);
+                        text: root.mic-ghost != "" ? root.mic-ghost : input.text;
+                        read-only: true;
+                        enabled: false;
+                        single-line: false;
+                        wrap: word-wrap;
+                        color: root.mic-ghost != "" ? Ink.faded : transparent;
+                        font-size: 14px * Type.k;
+                        vertical-alignment: top;
+                        cursor-position-changed(p) => {
+                            root.mic-end-x = p.x;
+                            root.mic-end-y = p.y;
+                        }
+                    }
+
+                    input := TextInput {
+                        y: parent.text-y;
+                        width: parent.width;
+                        height: max(0px, parent.height - parent.text-y);
+                        text <=> root.prompt-text;
+                        enabled: root.prompt-keys;
+                        single-line: false;
+                        wrap: word-wrap;
+                        color: root.jev-state == 2 ? Ink.faded : Ink.t1;
+                        animate color { duration: 200ms; }
+                        edited => { root.prompt-edited(); }
+                        font-size: 14px * Type.k;
+                        vertical-alignment: top;
+                        selection-background-color: Ink.accent-sel;
+                    }
+
+                    // Recording while the model loads: three dots after the text; catching up: one pulsing dot
+                    if root.mic-mark == 1: HorizontalLayout {
+                        x: min(root.mic-end-x + 6px, parent.width - 20px);
+                        y: field.text-y + root.mic-end-y + (field.line-h - 4px) / 2;
+                        height: 4px;
+                        spacing: 4px;
+                        for i in 3: Rectangle {
+                            width: 4px;
+                            border-radius: 2px;
+                            background: Ink.t2;
+                            opacity: i == 0 ? 1 : i == 1 ? 0.6 : 0.3;
+                        }
+                    }
+                    if root.mic-mark == 2: Rectangle {
+                        x: min(root.mic-end-x + 3px, parent.width - 14px);
+                        y: field.text-y + root.mic-end-y + (field.line-h - 14px) / 2;
+                        width: 14px;
+                        height: 14px;
+                        border-radius: 7px;
+                        background: Ink.s3;
+                        opacity: root.reduce-motion ? 1 : 0.55 + 0.45 * abs(sin((animation-tick() / 1ms) * 0.2deg));
+                        Rectangle {
+                            width: 6px;
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Ink.t2;
+                        }
+                    }
+                }
+
+                // Listening: the wave runs at the field's right end, the newest bar at the right, a flat dotted line in
+                // silence (it moves only as voiceLevel comes, and holds still with reduce-motion: app.rs mic_paint)
+                if root.mic-wave-shown: VerticalLayout {
+                    alignment: end;
+                    HorizontalLayout {
+                        height: 40px;
+                        padding-left: 10px;
+                        padding-right: 6px;
+                        spacing: 2px;
+                        for v[i] in root.mic-wave: VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 2px;
+                                height: v <= 0 ? 2px : 2px + v * 20px;
+                                border-radius: 1px;
+                                background: v <= 0 ? Ink.t3 : i >= root.mic-wave.length - 5 ? Ink.t1 : Ink.t2;
+                                opacity: v <= 0 ? 0.7 : 1;
+                            }
+                        }
+                    }
+                }
+
+                // Jev checking, or a search on its way
+                if root.jev-state == 1 || root.find-busy: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 96px;
+                        height: 2px;
+                        border-radius: 1px;
+                        background: Ink.sel;
+                        Rectangle {
+                            property <float> t: mod(animation-tick() / 1ms, 900) / 900;
+                            x: (parent.width - self.width) * t;
+                            width: 28px;
+                            height: 2px;
+                            border-radius: 1px;
+                            background: Ink.accent;
+                        }
+                    }
+                }
+                if root.jev-state == 2: VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Verdict {
+                            height: 32px;
+                            size: 14px;
+                            verdict: root.jev-verdict;
+                            pct: root.jev-pct;
+                            tone: root.jev-tone;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Keycap { text: "Enter"; }
+                                Text {
+                                    text: root.jev-ask;
+                                    color: Ink.t2;
+                                    font-size: 12.5px * Type.k;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // The paperclip and the send button stay at the bottom right while the bar grows
+                if root.attach-shown: VerticalLayout {
+                    alignment: end;
+                    padding-bottom: 4px;
+                    RoundButton {
+                        size: 32px;
+                        quiet: true;
+                        label: "Attach files";
+                        icon: "M 21.438 11.662 L 12.248 20.852 C 11.123 21.978 9.596 22.611 8.003 22.611 C 6.411 22.611 4.884 21.978 3.758 20.852 C 2.632 19.726 2 18.199 2 16.607 C 2 15.015 2.632 13.488 3.758 12.362 L 12.948 3.172 C 13.699 2.422 14.717 2 15.778 2 C 16.84 2 17.858 2.422 18.608 3.172 C 19.359 3.923 19.781 4.941 19.781 6.002 C 19.781 7.064 19.359 8.082 18.608 8.832 L 9.408 18.022 C 9.033 18.398 8.524 18.608 7.993 18.608 C 7.463 18.608 6.954 18.398 6.578 18.022 C 6.203 17.647 5.992 17.138 5.992 16.607 C 5.992 16.076 6.203 15.568 6.578 15.192 L 15.068 6.712";
+                        clicked => { root.attach(); }
+                    }
+                }
+                // Stopped with text: the mic waits quietly beside Send
+                if root.mic-quiet != "": VerticalLayout {
+                    alignment: end;
+                    padding-bottom: 4px;
+                    RoundButton {
+                        size: 32px;
+                        quiet: true;
+                        tone: root.mic-quiet == "warn" ? "warn" : root.mic-quiet == "blocked" ? "danger" : "";
+                        icon: root.mic-quiet == "warn" ? root.icon-mic-warn : root.mic-quiet == "blocked" ? root.icon-mic-off : root.icon-mic;
+                        label: root.mic-quiet == "warn" ? "Not enough memory" : root.mic-quiet == "blocked" ? "Microphone blocked in Windows" : "Voice input";
+                        clicked => { root.mic-click(); }
+                        mouse(e) => { root.mic-pointer(e); }
+                    }
+                }
+                // Find files: Enter acts on the picked file, so no send button (the bar keeps its height)
+                if root.find-shown: Rectangle {
+                    width: 6px;
+                }
+                // Send, or the mic in an empty bar (Stop while it listens)
+                if !root.find-shown: VerticalLayout {
+                    alignment: end;
+                    padding-bottom: 4px;
+                    RoundButton {
+                        property <bool> send: root.mic-main == "send";
+                        size: 32px;
+                        primary: self.send || root.mic-main == "mic" || root.mic-main == "stop";
+                        quiet: !self.primary;
+                        enabled: !self.send || ((input.text != "" || root.chips.length > 0) && !root.chips-blocked);
+                        filled: root.mic-main == "stop";
+                        tone: root.mic-main == "warn" ? "warn" : root.mic-main == "blocked" ? "danger" : "";
+                        icon: self.send ? "M 12 21 L 12 3 M 12 3 L 20.5 11.5 M 12 3 L 3.5 11.5"
+                            : root.mic-main == "stop" ? "M 9.33 6.33 H 14.67 A 3 3 0 0 1 17.67 9.33 V 14.67 A 3 3 0 0 1 14.67 17.67 H 9.33 A 3 3 0 0 1 6.33 14.67 V 9.33 A 3 3 0 0 1 9.33 6.33 Z"
+                            : root.mic-main == "warn" ? root.icon-mic-warn : root.mic-main == "blocked" ? root.icon-mic-off : root.icon-mic;
+                        label: self.send ? "Send" : root.mic-main == "stop" ? "Stop listening" : root.mic-main == "warn" ? "Not enough memory"
+                            : root.mic-main == "blocked" ? "Microphone blocked in Windows" : "Voice input";
+                        clicked => {
+                            if (self.send) {
+                                root.submit(input.text);
+                            } else {
+                                root.mic-click();
+                            }
+                        }
+                        mouse(e) => {
+                            if (!self.send) {
+                                root.mic-pointer(e);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Find files: why there are no results (off, no index yet, none found), with a button when there's a way on
+            if root.find-shown && root.find-note != "": HorizontalLayout {
+                y: parent.height - root.find-h;
+                height: max(0px, root.find-h - 8px);
+                padding-left: 18px;
+                padding-right: 16px;
+                spacing: 6px;
+                Text {
+                    text: root.find-note;
+                    color: Ink.t2;
+                    font-size: 13px * Type.k;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.find-sub == "" ? "" : "· " + root.find-sub;
+                    color: Ink.t3;
+                    font-size: 13px * Type.k;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.find-action != "": VerticalLayout {
+                    alignment: center;
+                    TextButton {
+                        width: 112px;
+                        text: root.find-action;
+                        primary: true;
+                        clicked => { root.find-act(); }
+                    }
+                }
+            }
+
+            // Find files' results, best first: the file's thumbnail or icon
+            // (the kind's glyph until it's made), the name (the query's words in t1, the rest t2), then folder · date · size
+            // and the file's text (its words in t1) on one quiet line. A click shows it in its folder. The picked row
+            // (the keyboard's place) is filled; it and a hovered row show Open and Copy path.
+            if root.find-shown && root.find-note == "": list := Flickable {
+                x: 8px;
+                y: parent.height - root.find-h;
+                width: parent.width - 16px;
+                height: max(0px, root.find-h - 8px);
+                mouse-drag-pan-enabled: false;
+                content-height: root.find-rows.length * 50px + (root.find-more >= 0 ? 30px : 0px);
+                content-y <=> root.find-scroll;
+                // A row's actions list stays where its row was: the wheel closes it
+                flicked => {
+                    if (root.acts-shown) {
+                        root.find-away();
+                    }
+                }
+
+                if root.find-more >= 0: Text {
+                    x: 12px;
+                    y: root.find-more * 50px;
+                    height: 30px;
+                    text: "More matches";
+                    color: Ink.t2;
+                    font-size: 12.5px * Type.k;
+                    vertical-alignment: center;
+                }
+
+                for r[i] in root.find-rows: Rectangle {
+                    property <bool> picked: i == root.find-picked;
+                    property <bool> renaming: i == root.find-renaming;
+                    property <bool> acts: (self.picked || touch.has-hover) && !r.app && !self.renaming;
+                    y: i * 50px + (root.find-more >= 0 && i >= root.find-more ? 30px : 0px);
+                    width: list.width;
+                    height: 50px;
+                    border-radius: 12px;
+                    background: self.picked ? Ink.sel : touch.has-hover ? Ink.hover : transparent;
+
+                    // The buttons sit inside it, so the row stays hovered while the pointer is on them
+                    touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.find-open(i, root.find-gen, true); }
+                        // On the release, as a pill's right click
+                        pointer-event(e) => {
+                            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                                root.find-acts(i, root.find-gen);
+                            }
+                        }
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                root.find-hover();
+                            }
+                        }
+
+                        Rectangle {
+                            x: 10px;
+                            y: 9px;
+                            width: 32px;
+                            height: 32px;
+                            border-radius: 8px;
+                            background: Ink.s3;
+                            if r.has-icon && r.thumb: Image {
+                                width: 100%;
+                                height: 100%;
+                                source: r.icon;
+                            }
+                            if r.has-icon && !r.thumb: Image {
+                                width: 24px;
+                                height: 24px;
+                                source: r.icon;
+                                image-fit: contain;
+                            }
+                            if !r.has-icon: Path {
+                                width: 16px;
+                                height: 16px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: r.glyph;
+                                fill: transparent;
+                                stroke: Ink.t2;
+                                stroke-width: self.width * 1.5 / 24;
+                                stroke-line-cap: round;
+                                stroke-line-join: round;
+                            }
+                        }
+                        // (the name being renamed is its field's, over the row: rename)
+                        if !renaming: Marked {
+                            x: 54px;
+                            y: 6px;
+                            width: parent.width - 54px - (acts ? (picked ? 120px : 84px) : 12px);
+                            height: 20px;
+                            text: r.name;
+                            ink: Ink.t2;
+                            bands: r.name-marks;
+                            size: 14px;
+                            weight: 600;
+                        }
+                        Marked {
+                            x: 54px;
+                            y: 26px;
+                            width: parent.width - 54px - (acts ? (picked ? 120px : 84px) : 12px);
+                            height: 18px;
+                            text: r.line;
+                            ink: Ink.t3;
+                            bands: r.bands;
+                            size: 12.5px;
+                        }
+                        // The picked row's eye shows or hides the preview panel (F1)
+                        if acts: HorizontalLayout {
+                            x: parent.width - self.width - 10px;
+                            width: picked ? 102px : 66px;
+                            height: parent.height;
+                            spacing: 6px;
+                            if picked: VerticalLayout {
+                                alignment: center;
+                                RoundButton {
+                                    quiet: true;
+                                    on: root.peek-on;
+                                    size: 30px;
+                                    icon: root.icon-eye;
+                                    clicked => { root.find-peek(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                RoundButton {
+                                    quiet: true;
+                                    size: 30px;
+                                    icon: root.icon-open;
+                                    clicked => { root.find-open(i, root.find-gen, false); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                RoundButton {
+                                    quiet: true;
+                                    on: i == root.find-copied;
+                                    size: 30px;
+                                    icon: i == root.find-copied ? root.icon-check : root.icon-copy;
+                                    clicked => { root.find-copy(i, root.find-gen); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The option to continue a recent conversation: a picked Find files row, the corner-down-right
+            // glyph in t1, "Continue: <title>" and "· <model>" quieter (the title elides first), and the keys on
+            // the right: Enter Continue · ← New
+            if root.cont-shown: Rectangle {
+                x: 8px;
+                y: parent.height - root.find-h;
+                width: parent.width - 16px;
+                height: 50px;
+                border-radius: 12px;
+                background: cont-touch.has-hover ? Ink.lift : Ink.sel;
+                animate background { duration: 120ms; }
+
+                cont-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cont-go(); }
+
+                    Rectangle {
+                        x: 10px;
+                        y: 9px;
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: Ink.s3;
+                        Path {
+                            width: 16px;
+                            height: 16px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: root.icon-corner;
+                            fill: transparent;
+                            stroke: Ink.t1;
+                            stroke-width: self.width * 1.5 / 24;
+                            stroke-line-cap: round;
+                            stroke-line-join: round;
+                        }
+                    }
+                    HorizontalLayout {
+                        x: 54px;
+                        width: parent.width - 54px - 14px;
+                        height: parent.height;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            spacing: 6px;
+                            Text {
+                                max-width: self.preferred-width;
+                                text: "Continue: " + root.cont-title;
+                                color: Ink.t1;
+                                font-size: 14px * Type.k;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if root.cont-model != "": Text {
+                                min-width: min(self.preferred-width, 180px);
+                                max-width: self.preferred-width;
+                                text: "· " + root.cont-model;
+                                color: Ink.t2;
+                                font-size: 13px * Type.k;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        Rectangle { width: 6px; }
+                        Keycap { text: "Enter"; }
+                        Text {
+                            text: "Continue";
+                            color: Ink.t2;
+                            font-size: 12.5px * Type.k;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "·";
+                            color: Ink.t3;
+                            font-size: 12.5px * Type.k;
+                            vertical-alignment: center;
+                        }
+                        Keycap { text: "←"; }
+                        Text {
+                            text: "New";
+                            color: Ink.t2;
+                            font-size: 12.5px * Type.k;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // The Find files preview panel, on its own glass beside the bar (app.rs peek_rect): a picture or a PDF's first
+        // page filling it with a line under it, a text's lines (the query's words marked), a folder's first entries, or
+        // the row's icon and name
+        if root.peek-shown && root.prompt-shown: Rectangle {
+            x: root.peek-x;
+            y: root.peek-y;
+            width: root.peek-w;
+            height: root.peek-h;
+            clip: true;
+
+            // (the panel takes the picture's shape, app.rs peek_fit)
+            if root.peek-kind == "picture" || root.peek-kind == "page": Image {
+                x: 14px;
+                y: 14px;
+                width: parent.width - 28px;
+                height: parent.height - 28px - (root.peek-line != "" ? 28px : 0px);
+                source: root.peek-image;
+                image-fit: contain;
+            }
+            if (root.peek-kind == "picture" || root.peek-kind == "page") && root.peek-line != "": Text {
+                x: 20px;
+                y: parent.height - 40px;
+                width: parent.width - 40px;
+                height: 26px;
+                text: root.peek-line;
+                color: Ink.t2;
+                font-size: 12.5px * Type.k;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.peek-kind == "lines": Rectangle {
+                x: 20px;
+                y: 16px;
+                width: parent.width - 40px;
+                height: parent.height - 32px;
+                clip: true;
+                for l[i] in root.peek-lines: Marked {
+                    y: i * 20px;
+                    width: parent.width;
+                    height: 20px;
+                    text: l.text;
+                    ink: Ink.t2;
+                    bands: l.marks;
+                    size: 12.5px;
+                    weight: 400;
+                }
+            }
+            if root.peek-kind == "entries": Rectangle {
+                x: 12px;
+                y: 12px;
+                width: parent.width - 24px;
+                height: parent.height - 24px;
+                clip: true;
+                for e[i] in root.peek-entries: Rectangle {
+                    y: i * 36px;
+                    width: parent.width;
+                    height: 36px;
+                    Path {
+                        x: 10px;
+                        y: 10px;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: e.glyph;
+                        fill: transparent;
+                        stroke: Ink.t2;
+                        stroke-width: self.width * 1.5 / 24;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                    }
+                    Text {
+                        x: 38px;
+                        width: parent.width - 48px;
+                        height: parent.height;
+                        text: e.name;
+                        color: Ink.t2;
+                        font-size: 13px * Type.k;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+            if root.peek-kind == "icon": Rectangle {
+                if root.peek-has-icon: Image {
+                    x: (parent.width - 64px) / 2;
+                    y: parent.height / 2 - 52px;
+                    width: 64px;
+                    height: 64px;
+                    source: root.peek-icon;
+                    image-fit: contain;
+                }
+                if !root.peek-has-icon: Path {
+                    x: (parent.width - 48px) / 2;
+                    y: parent.height / 2 - 44px;
+                    width: 48px;
+                    height: 48px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: root.peek-glyph;
+                    fill: transparent;
+                    stroke: Ink.t2;
+                    stroke-width: self.width * 1.5 / 24;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                }
+                Text {
+                    x: 20px;
+                    y: parent.height / 2 + 24px;
+                    width: parent.width - 40px;
+                    height: 22px;
+                    text: root.peek-name;
+                    color: Ink.t2;
+                    font-size: 13px * Type.k;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // The bar mic's menu, the shared list's look (menu.css) on the
+        // popup surface: a click elsewhere on the bar closes it
+        if root.menu-shown && root.prompt-shown: TouchArea {
+            x: root.prompt-x;
+            y: root.prompt-y;
+            width: root.prompt-w;
+            height: root.prompt-h;
+            clicked => { root.menu-close(); }
+        }
+        if root.menu-shown && root.prompt-shown: PopMenu {
+            x: root.menu-x;
+            y: root.menu-y;
+            // app.rs MENU_*: 6 px in, 34 px rows, the 13 px hairline, Hold to record
+            width: 288px;
+            height: 2 * 6px + (root.menu-rows.length + 1) * 34px + 13px;
+            for r[i] in root.menu-rows: MenuRow {
+                text: r.name;
+                picked: r.picked;
+                check: root.icon-check;
+                clicked => { root.menu-pick(i); }
+            }
+            Rectangle {
+                height: 13px;
+                Rectangle {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: 1px;
+                    background: Ink.s3;
+                }
+            }
+            MenuRow {
+                text: "Hold to record";
+                switch: true;
+                on: root.menu-hold;
+                still: root.reduce-motion;
+                clicked => { root.menu-hold-toggle(); }
+            }
+        }
+
+        // A Find files row's actions (app.rs find_acts) or its name being edited: a click elsewhere on the bar ends it
+        if (root.acts-shown || root.find-renaming >= 0) && root.prompt-shown: TouchArea {
+            x: root.prompt-x;
+            y: root.prompt-y;
+            width: root.prompt-w;
+            height: root.prompt-h;
+            clicked => { root.find-away(); }
+        }
+        // The row's actions, one short label each, on the mic menu's surface (app.rs ACTS_W, MENU_PAD, MENU_ROW)
+        if root.acts-shown && root.prompt-shown: PopMenu {
+            x: root.acts-x;
+            y: root.acts-y;
+            width: 180px;
+            height: 2 * 6px + root.acts-rows.length * 34px;
+            for r[i] in root.acts-rows: MenuRow {
+                text: r;
+                checks: false;
+                keys: true;
+                active: i == root.acts-picked;
+                clicked => { root.acts-run(i); }
+                hovered => { root.acts-hover(i); }
+            }
+        }
+        // Rename: the row's name as a text field (settings.css .input: s1, its focused line-hi rim) over the row, its text
+        // where the name is (the list's 8 px, the row's 54), above the click away. Enter renames (app.rs rename_done);
+        // Escape, a click elsewhere or the focus going cancels.
+        Rectangle {
+            property <length> row-y: root.find-renaming * 50px + (root.find-more >= 0 && root.find-renaming >= root.find-more ? 30px : 0px);
+            x: root.prompt-x + 8px + 54px - 7px;
+            y: root.prompt-y + root.prompt-h - root.find-h + self.row-y + root.find-scroll + 4px;
+            width: root.prompt-w - 16px - 54px - 5px;
+            height: 24px;
+            visible: root.find-renaming >= 0 && root.prompt-shown;
+            border-radius: 6px;
+            background: Ink.s1;
+            border-width: 1px;
+            border-color: Ink.line-hi;
+            rename := TextInput {
+                x: 7px;
+                width: parent.width - 14px;
+                height: parent.height;
+                enabled: root.find-renaming >= 0;
+                single-line: true;
+                text <=> root.find-rename-text;
+                color: Ink.t1;
+                font-size: 14px * Type.k;
+                font-weight: 600;
+                vertical-alignment: center;
+                selection-background-color: Ink.accent-sel;
+                accepted => { root.rename-done(self.text); }
+                changed has-focus => {
+                    if (!self.has-focus && root.find-renaming >= 0) {
+                        root.rename-cancel();
+                    }
+                }
+            }
+        }
+
+        PillLabel {
+            x: root.status-x;
+            y: root.status-y;
+            width: root.status-w;
+            height: root.status-h;
+            text: root.status-text;
+            busy: root.status-busy;
+            verdict: root.status-verdict;
+            pct: root.status-pct;
+            tone: root.status-tone;
+            ask: root.status-ask;
+            stop: root.status-stop;
+            live: root.status-shown;
+            lines: root.status-lines;
+            wrap-w: root.status-wrap-w;
+            line-h: root.status-line-h;
+            answer(send) => { root.status-answer(send); }
+            stopped => { root.stop-runs(); }
+            opacity: root.status-shown ? 1 : 0;
+            animate opacity { duration: 150ms; easing: ease-out; }
+        }
+
+        // In with its glass in 140 ms, out in 200 ms
+        VolumeLook {
+            x: root.volume-x;
+            y: root.volume-y;
+            bar: root.volume-bar;
+            level: root.volume-level;
+            muted: root.volume-muted;
+            fresh: root.volume-fresh;
+            icon: root.volume-icon;
+            has-icon: root.volume-has-icon && !root.volume-no-chip;
+            icon-x: root.icon-volume-x;
+            icon-1: root.icon-volume-1;
+            icon-2: root.icon-volume-2;
+            visible: !root.volume-hidden;
+            opacity: root.volume-shown ? 1 : 0;
+            animate opacity { duration: root.volume-shown ? 140ms : 200ms; easing: ease-out; }
+        }
+        if root.song-shown: SongView {
+            x: root.song-x;
+            y: root.song-y;
+            look: root.song-look;
+            open: root.song-open;
+            left: root.song-left;
+            bar: root.volume-bar;
+            title: root.song-title;
+            artist: root.song-artist;
+            progress: root.song-progress;
+            art: root.song-art;
+            has-art: root.song-has-art;
+            track: root.song-track;
+            glyph: root.song-glyph;
+            glyph-shown: root.song-glyph-shown;
+            still: root.reduce-motion;
+            icon: root.volume-icon;
+            has-icon: root.volume-has-icon;
+            muted: root.volume-muted;
+            level: root.volume-level;
+            fresh: root.volume-fresh;
+            icon-x: root.icon-volume-x;
+            icon-1: root.icon-volume-1;
+            icon-2: root.icon-volume-2;
+            opacity: root.volume-shown ? 1 : 0;
+            animate opacity { duration: root.volume-shown ? 140ms : 200ms; easing: ease-out; }
+        }
+    }
+}
+
+// The answer panel's header: the pin, the conversation's title, History and
+// close. Pinned (panel.pinned, the default), a click elsewhere leaves the panel open; unpinned, it closes the panel once
+// it has been clicked in (pure::on_foreground). While the page is still on its way, seconds and dots stand in for the
+// buttons.
+export component PanelHeader inherits Window {
+    in property <string> text;
+    in property <bool> shown;
+    in property <bool> loading;
+    in property <string> secs;
+    in property <bool> light;
+    in-out property <bool> pinned: true;
+    callback close-panel();
+    callback history();
+    callback pin(bool);
+    callback press(); // a click or the start of a drag: the panel counts as clicked in (answer.rs)
+    callback drag(length, length);
+    callback drag-end(); // the panel moves onto the monitor it was dropped on
+
+    title: "Rondell";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: "Geist";
+
+    Rectangle {
+        opacity: root.shown ? 1 : 0;
+        animate opacity { duration: 200ms; easing: ease-out; }
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 10px;
+            spacing: 6px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+
+                Text {
+                    x: 0;
+                    width: min(self.preferred-width, parent.width);
+                    height: parent.height;
+                    text: root.text;
+                    font-size: 13.5px * Type.k;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    color: root.light ? Ink.light-t1 : Ink.t1;
+                }
+
+                TouchArea {
+                    mouse-cursor: move;
+                    moved => {
+                        if (self.pressed) {
+                            root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                        }
+                    }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down) {
+                            root.press();
+                        }
+                        if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                            root.drag-end();
+                        }
+                    }
+                }
+            }
+
+            // Pin: on (the pin in t1 on the selected fill) keeps the panel up when you click elsewhere; off (pin-off, muted) a click
+            // outside closes it. Iconoir pin / pin-slash.
+            VerticalLayout {
+                alignment: center;
+                RoundButton {
+                    light: root.light;
+                    quiet: true;
+                    on: root.pinned;
+                    size: 30px;
+                    icon: root.pinned ? "M 9.5 14.5 L 3 21 M 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.497 13.194 L 21.006 8.521 L 15.157 2.671 L 10.483 8.18 L 6.697 7.788 L 5 9.485 Z"
+                        : "M 9.5 14.5 L 3 21 M 7.676 7.89 L 6.697 7.788 L 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.788 16 M 11.485 7 L 15.157 2.671 L 21.006 8.521 L 16.699 12.175 M 3 3 L 21 21";
+                    clicked => {
+                        root.pinned = !root.pinned;
+                        root.pin(root.pinned);
+                    }
+                }
+            }
+
+            // The turn's own status line counts once the page shows, so the header counts only until then
+            if root.loading: Text {
+                text: root.secs;
+                color: root.light ? Ink.light-t2 : Ink.t2;
+                font-size: 12px * Type.k;
+                vertical-alignment: center;
+            }
+
+            if root.loading: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    Dots {
+                        dot-color: root.light ? Ink.light-t2 : Ink.t2;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            if !root.loading: VerticalLayout {
+                alignment: center;
+                RoundButton {
+                    light: root.light;
+                    quiet: true;
+                    size: 30px;
+                    icon: "M 12 6 L 12 12 L 18 12 M 12 22 C 17.523 22 22 17.523 22 12 C 22 6.477 17.523 2 12 2 C 6.477 2 2 6.477 2 12 C 2 17.523 6.477 22 12 22 Z";
+                    clicked => { root.history(); }
+                }
+            }
+
+            if !root.loading: VerticalLayout {
+                alignment: center;
+                RoundButton {
+                    light: root.light;
+                    quiet: true;
+                    size: 30px;
+                    icon: "M 6.758 17.243 L 12.001 12 M 17.244 6.757 L 12.001 12 M 12.001 12 L 6.758 6.757 M 12.001 12 L 17.244 17.243";
+                    clicked => { root.close-panel(); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,2237 @@
+/* Settings' window is opaque: .app is the sky (sky.jpg, blurred once by tools/sky.js) under a veil. html and body stay
+   transparent only for the note and clipboard windows, which share this file, and for the rounded corners' soft edge. */
+/* The popup list and the switch (menu.js's look), shared with the note window and the chat panel */
+@import url("menu.css");
+
+/* The UI font, Geist, bundled (OFL, Rondell.notices.txt) in its Latin and Cyrillic parts; the CSP's font-src 'self' lets
+   only this folder's files in. Drawn at 96 % so its x-height suits the sizes below. */
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; size-adjust: 96%; src: url("geist-latin-wght.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; size-adjust: 96%; src: url("geist-cyrillic-wght.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+/* Source Serif 4 (OFL, QuickSearch/lib/licenses), the chat panel's other bundled answer font, for its Font list and the
+   preview; --serif's face too */
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; src: url("source-serif-4-latin-opsz-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; src: url("source-serif-4-latin-ext-opsz-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  color-scheme: light dark;   /* every colour below is light-dark(light, dark): no data-appearance follows Windows */
+  /* Colour tokens: design-core, the only colour source (tests/tokens.test.js) */
+  --t1: light-dark(#1a1a1a, #edebe7);
+  --t2: light-dark(#545454, #aaa8a4);
+  --t3: light-dark(#5f5f5f, #8f8d89);   /* 4.5:1 on a card */
+  /* The one primary: --accent fills (--on-accent ink on it), never outlines; --accent-text for token ink on dark */
+  --accent: light-dark(#1a1a1a, #eeeae3);
+  --accent-h: light-dark(#2d2d2d, #f7f4ee);
+  --accent-p: light-dark(#000, #dcd7cf);
+  --on-accent: light-dark(#fff, #141311);
+  --accent-soft: light-dark(rgba(0, 0, 0, .06), rgba(238, 234, 227, .10));
+  --accent-text: light-dark(#1a1a1a, #eeeae3);
+  /* Surfaces, white over the window: --s0 groups, --s1 cards and inputs, --s2 nav tiles, --s3 icon tiles and default buttons,
+     --s4 value chips. Hover is one rule: --hover as an inset box-shadow; selected is --sel with a --line-hi rim (--teal-* where below); focus a 2 px --focus outline */
+  --s0: light-dark(rgba(255, 255, 255, .9), rgba(255, 255, 255, .04));
+  --s1: light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .05));
+  --s2: light-dark(#fff, rgba(255, 255, 255, .07));
+  --s3: light-dark(rgba(0, 0, 0, .055), rgba(255, 255, 255, .08));
+  --s4: light-dark(rgba(0, 0, 0, .06), rgba(255, 255, 255, .09));
+  --sel: light-dark(rgba(0, 0, 0, .06), rgba(255, 255, 255, .10));
+  --hover: light-dark(rgba(0, 0, 0, .04), rgba(255, 255, 255, .06));
+  --hair: light-dark(rgba(0, 0, 0, .09), rgba(255, 255, 255, .08));
+  --line: light-dark(rgba(0, 0, 0, .12), rgba(255, 255, 255, .12));
+  --line-hi: light-dark(rgba(0, 0, 0, .3), rgba(255, 255, 255, .30));
+  --line-soft: var(--hair);
+  /* The brand teal #315D63 lightened for dark, for selection only: the nav's highlight and open page's tile, a picked card, a selected ring pill */
+  --teal-sel: light-dark(rgba(49, 93, 99, .18), rgba(91, 158, 166, .15));
+  --teal-rim: light-dark(rgba(49, 93, 99, .6), rgba(125, 184, 190, .40));
+  --chip: light-dark(#fff, #1e1e1e);   /* + buttons, data chips between steps */
+  /* Menus, lists, tooltips, modals, toasts: opaque, since the WebView runs without a GPU (panel.rs) and backdrop-filter does not blur */
+  --pop: light-dark(#fff, #232323);
+  --pop-glass: var(--pop);
+  --pop-surface: var(--pop);
+  /* (light's popup shadow is shallower: its own layer, transparent on dark, and dark's the reverse) */
+  --pop-shadow: 0 0 0 .5px light-dark(rgba(0, 0, 0, .12), rgba(0, 0, 0, .9)), inset 0 0 0 1px light-dark(transparent, rgba(255, 255, 255, .1)),
+    0 18px 44px light-dark(transparent, rgba(0, 0, 0, .55)), 0 16px 40px light-dark(rgba(0, 0, 0, .14), transparent);
+  --modal-shadow: 0 0 0 .5px light-dark(rgba(0, 0, 0, .12), rgba(0, 0, 0, .9)), inset 0 0 0 1px light-dark(transparent, rgba(255, 255, 255, .1)),
+    0 24px 60px light-dark(rgba(0, 0, 0, .18), rgba(0, 0, 0, .55));
+  --scrim: light-dark(rgba(0, 0, 0, .2), rgba(0, 0, 0, .4));
+  --win-tint: light-dark(rgba(236, 236, 234, .95), rgba(18, 18, 18, .92));   /* a chip's ground on a faked desktop */
+  --sky-veil: light-dark(rgba(236, 236, 234, .92), rgba(18, 18, 18, .9));   /* over the sky, under every control: body text's 4.5:1 */
+  --danger: light-dark(#b42318, #f2998d);
+  --ok: light-dark(#26693e, #9bd8a9);
+  --warn: light-dark(#946200, #f0c987);
+  --ok-ink: light-dark(#25663c, #b9e8c4);   /* verdict chips' ink */
+  --danger-ink: light-dark(#a2251a, #f6b4aa);
+  --danger-solid: #b9483b;   /* the confirm dialog's danger button */
+  --danger-solid-h: light-dark(#a63d31, #cc5a4b);
+  /* OpenUI's default chart palette (its bundle's, the same in light and dark), middle shades: the Chat panel preview's
+     Intelligent UI charts; one series takes --chart-4 */
+  --chart-1: #1976d2; --chart-2: #1e88e5; --chart-3: #2196f3; --chart-4: #42a5f5; --chart-5: #64b5f6; --chart-6: #90caf9; --chart-7: #bbdefb;
+  --box-red: #e5484d;   /* Render element's default frame (docs/jev-and-find-on-screen.md), drawn over a thumbnail in the editor */
+  --box-halo: rgba(255, 255, 255, .5);   /* its frame's light edge, and Click's dot's (--box-halo-hi), so both read on any picture */
+  --box-halo-hi: rgba(255, 255, 255, .9);
+  --bar-base: light-dark(#ececea, #171716);   /* the pill editor's builder bar: opaque under its --accent-soft, so a card scrolled under it never shows */
+  --grp-rim: light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .07));   /* the inspector's groups */
+  /* Choice controls' own whites (design-core): the picked segment, the switch off, the slider's track; choice cards' art box */
+  --seg-on: light-dark(#fff, rgba(255, 255, 255, .20));
+  --switch-off: light-dark(rgba(0, 0, 0, .18), rgba(255, 255, 255, .16));
+  --knob: light-dark(#fff, #edebe7);   /* the switch's off knob (on: --on-accent) */
+  --knob-sh: 0 1px 2px light-dark(rgba(0, 0, 0, .22), transparent);
+  --track: light-dark(rgba(0, 0, 0, .12), rgba(255, 255, 255, .14));
+  --art: light-dark(#f1f1ef, #0f0f0e);
+  /* Fields, key caps, cards: white 10 % (rims, key caps' and neutral badges' fill); a key cap's bottom edge; scrollbars */
+  --rim: light-dark(rgba(0, 0, 0, .1), rgba(255, 255, 255, .10));
+  --cap-edge: light-dark(rgba(0, 0, 0, .16), rgba(0, 0, 0, .3));
+  --scroll: light-dark(rgba(0, 0, 0, .22), rgba(255, 255, 255, .22));
+  /* Sizes: control 30 (small 26), row 44, title row 44, left pane 196, right pane 348; 10 around and between the window's
+     containers. Radius: 6 key caps, tokens, segments · 8 buttons, dropdowns, chips · 10 nav rows, tiles, search · 12 cards,
+     groups, popups · 14 window · 16 modals · 20 containers · pill */
+  --ctl: 30px; --ctl-sm: 26px; --row: 44px; --bar: 44px; --side: 196px; --box-gap: 10px; --box-r: 20px;
+  --r1: 6px; --r2: 8px; --r3: 10px; --r4: 12px; --r5: 14px; --r6: 16px; --rf: 999px;
+  --insp-bg: light-dark(rgba(255, 255, 255, .5), rgba(255, 255, 255, .02));
+  --dots: light-dark(rgba(0, 0, 0, .09), rgba(255, 255, 255, .07));
+  --focus: light-dark(rgba(0, 0, 0, .55), rgba(255, 255, 255, .62));
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur: 160ms;
+  --glide: 500ms;   /* ring pills making room for a dragged pill (settled in this long) */
+  /* Motion: enters ease out, exits are short and accelerate, things that land spring */
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-exit: cubic-bezier(.3, 0, .8, .15);
+  --spring: linear(0, .029, .101, .201, .314, .43, .542, .646, .737, .816, .881, .933, .973, 1.002, 1.023, 1.036, 1.043, 1.046, 1.045, 1.042, 1.038, 1.033, 1.028, 1.023, 1.018, 1.013, 1.009, 1.006, 1);
+  --spring-flat: linear(0, .057, .18, .32, .454, .572, .67, .749, .812, .86, .896, .924, .944, .959, .971, .979, .985, .989, .992, .994, 1);
+  --spring-fast: linear(0, .084, .25, .423, .573, .692, .783, .849, .896, .93, .953, .968, .979, .986, .991, .994, 1);
+  --d-spring: 510ms;   /* each spring's settle time */
+  --d-flat: 430ms;
+  --d-fast: 306ms;
+  --d-in: 90ms;        /* hover on */
+  --d-out: 220ms;      /* hover off */
+  --d-press: 100ms;
+  --d-pop: 160ms;      /* popups in */
+  --d-pop-x: 110ms;    /* popups out */
+  /* Ring pills' glass: stock Acrylic's pill tint over its backdrop filter, whatever the theme (ringGlass puts the theme's
+     on the Theme page's preview only) */
+  --pill-tint: rgb(30 29 28 / .35);
+  --pill-filter: blur(30px) saturate(110%);
+  /* Their edge, lit top and close shadow, as native-ui's pill glass (docs/native-ui.md, Theme::glass); --hot the
+     hovered pill's ink; --ghost-line the sphere's empty slots (native: a dashed white 28 % hairline; black on a
+     light canvas, so they stay seen) */
+  --pill-edge: rgba(255, 255, 255, .17);
+  --pill-sh: inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 18px rgba(0, 0, 0, .18);
+  --hot: #fff;
+  --ghost-line: light-dark(rgba(0, 0, 0, .28), rgba(255, 255, 255, .28));
+  /* Other apps' windows on a faked desktop (the previews' document; the welcome's mail uses --pop) follow the page:
+     their title bar, its dots, the grey text lines, the text and its selection, the window's shadow */
+  --doc-bar: light-dark(rgba(0, 0, 0, .04), rgba(255, 255, 255, .04));
+  --doc-dot: light-dark(rgba(0, 0, 0, .18), rgba(255, 255, 255, .18));
+  --doc-line: light-dark(rgba(0, 0, 0, .13), rgba(255, 255, 255, .13));
+  --doc-ink: light-dark(#55534e, #a9a7a0);
+  --doc-mark: light-dark(#b3d7ff, #3c5f8f);
+  --doc-mark-ink: light-dark(#1a1a1a, #fff);
+  --doc-shadow: 0 20px 50px rgba(0, 0, 0, .35);
+  /* Key caps drawn on the wallpaper (the welcome's hotkey) follow the page, opaque on light; the + between them stays light */
+  --desk-cap: light-dark(#fff, rgba(255, 255, 255, .10));
+  --desk-plus: light-dark(rgba(255, 255, 255, .85), #888683);
+  /* The note window's quieter inks (notes.css, its 3:1 over the note's glass at its lightest), the notes panel's too */
+  --note-t2: #c2c0b6;
+  --note-t3: #a3a29a;
+  /* The veil as a background layer (.app, the full-window backdrop) */
+  --tint-bg: linear-gradient(var(--sky-veil), var(--sky-veil));
+  /* The window's sky, its teal until it loads */
+  --sky-bg: #1d3b3f url("sky.jpg") center / cover no-repeat;
+  /* A popup's sheet: a Settings panel's fill over the window's own sky, opaque (T7) */
+  --sheet-bg: linear-gradient(var(--s1), var(--s1)), var(--tint-bg), var(--sky-bg);
+  /* Every faked desktop (body.mock, the Look stage, .canvas.desk, .canvas.pv-desk): one wallpaper (bg.jpg), so the glass
+     shows over real detail and light; its sky's teal until it loads */
+  --desk-bg: #1d3b3f url("bg.jpg") center / cover no-repeat;
+  /* Behind the Rings page's ring: the same photo from its top, big enough that the peak stands in the ring and the lake is
+     cut off, under a grey that a colour dodge turns into 25 % more light (÷ .8; no filter: P3) */
+  --ring-photo: linear-gradient(#333, #333), #1d3b3f url("bg.jpg") 50% 0 / auto 130% no-repeat;
+  --canvas-glass: rgb(0 0 0 / .55); --canvas-blur: blur(30px);   /* the canvas's own controls, whatever the ring's theme */
+  --mock-rim: light-dark(rgba(0, 0, 0, .12), rgba(255, 255, 255, .15));
+  /* Greek falls to Segoe UI Variable, CJK to Windows' own fonts */
+  --font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-d: var(--font);
+  --serif: "Source Serif 4", Georgia, serif;
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+  /* The previews' prompt bar and panel in stock Acrylic's glass (ringGlass sets the theme's on the Theme page's) */
+  --gl-hint: color-mix(in srgb, var(--t1) 75%, transparent);   /* the bar's hint: t2's grey is lost on a light glass; thinned t1 stays lighter than it */
+  --gl-bg: rgb(30 29 28 / .7); --gl-filter: blur(30px) saturate(110%); --gl-border: 1px solid transparent; --gl-shadow: none; --gl-sheen: none;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+/* A control's own rim or edge as a shadow (fields, dropdowns, cards, the picked row); the one hover rule at the end lays
+   --hover over it. Never inherited, so a control inside another doesn't draw its parent's rim */
+@property --rim-sh { syntax: '*'; inherits: false; }
+/* Appearance (System / Light / Dark, applyAppearance): a pick pins the scheme; System leaves :root's light dark */
+:root[data-appearance="light"] { color-scheme: light; }
+:root[data-appearance="dark"] { color-scheme: dark; }
+/* Previews of native surfaces, dark on any Windows mode, stay dark: the tokens resolve dark inside them. A faked desktop
+   and other apps' windows on it follow the page; only Rondell's own surfaces on it (ring pills, the glass of the bar and
+   panels, the welcome's close), Windows' white pointer and the Look stage stay dark */
+.rpill, .gl, .lk-stage, .wl-close, .wl-cur, .name-tag, .sph-cap { color-scheme: dark; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  color: var(--t1);
+  font: 500 13px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body { overflow: hidden; }
+/* The window's rounded corners (settings.rs RADIUS = --r5; its click region stays just outside): everything the page
+   draws, modals and popups too, stops at them, anti-aliased over the desktop by the see-through window; square while the
+   gesture recorder covers the monitor */
+body:not(.mock) { clip-path: inset(0 round var(--r5)); }
+body:has(.backdrop.full:not(.out)) { clip-path: none; }
+/* Settings' window: will-change makes the page one layer, so the clip softens it once. Without it each background and
+   control under a corner is clipped on its own, and those pixels go dark. It opens by fading in, from the first paint (a
+   kept page shown again: resetForShown) */
+body:has(#view):not(.mock) { will-change: opacity; animation: windowIn 220ms var(--ease-out) backwards; }
+/* On that layer Chromium would draw text in ClearType's colours; a rounded clip, at the very corner the window cuts off so
+   never seen, keeps it grey */
+body:has(#view):not(.mock) .app { clip-path: inset(0 round 1px); }
+@keyframes windowIn { from { opacity: 0; } }
+/* Headings (every rule on --font-d) track in, as Geist wants at 14-18 px */
+:is(.page-top h2, .page-head h2, .gh, .lk h4, .modal-head h2, .rb-title, .pane-head h2, .ed-name, .ins-head b, .ins-rh .lbl) { letter-spacing: -0.015em; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, h4, p { margin: 0; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* An app, not a document: the chrome never selects (a drag over it selects nothing); what you type in, and what you may want to copy, does */
+html, body { user-select: none; -webkit-user-select: none; }
+input, textarea, [contenteditable]:not([contenteditable="false"]), .try-out, .try-trace, .pat-hint.bad, .test-res, .load-err, .b-notices, .selectable { user-select: text; -webkit-user-select: text; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Text fields (.input, .tpl-edit, .chip-input) show focus with a brighter neutral border, not a second ring */
+input:focus-visible, .tpl-edit:focus-visible { outline-offset: 0; }
+
+svg.ico, svg.logo { display: block; flex: none; max-width: 100%; }
+.i { display: inline-flex; flex: none; }
+
+body.mock { background: var(--desk-bg); }
+body.mock .app {
+  width: min(1360px, 100vw);
+  height: min(900px, 100vh);
+  margin: 0 auto;
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid var(--mock-rim);
+  border-radius: var(--r5);
+  overflow: hidden;
+}
+
+.app {
+  background: var(--tint-bg), var(--sky-bg);
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  column-gap: var(--box-gap);
+  height: 100%;
+  padding: var(--box-gap);
+}
+/* The window stays on the sky; what it holds sits in containers on it: one radius, one hairline, flat inside (N11) */
+:is(.side, .when, .flow-start, .rb-main, .ed-main, .ag-wrap, :is(.wb, .rb, .pill-panel) > .insp, .wb > .canvas:is(.desk, .pv-desk)) { border: 0; border-radius: var(--box-r); --rim-sh: inset 0 0 0 .5px var(--hair); box-shadow: var(--rim-sh); }
+:is(.side, .when, .flow-start, .ag-wrap, :is(.wb, .rb, .pill-panel) > .insp) { background: var(--s1); }
+
+/* The left pane: the app lockup and the save state, the list (Rings: its rings; Settings: its sections), the pages pinned
+   at its foot, the indexing row */
+.side { display: flex; flex-direction: column; min-height: 0; padding: 14px 10px 10px; }
+.brand { display: flex; align-items: center; gap: 8px; height: 36px; flex: none; margin: 0 0 12px; padding: 0 8px; color: var(--t1); user-select: none; -webkit-user-select: none; touch-action: none; }
+.lockup { display: block; flex: none; }
+.saved {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--t3);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+  white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.saved.on { opacity: 1; transform: none; }
+/* its check draws itself */
+.saved svg path { stroke-dasharray: 20; }
+.saved.on svg path { animation: draw 260ms var(--ease-out) 60ms both; }
+@keyframes draw { from { stroke-dashoffset: 20; } }
+.saved.err { color: var(--danger); opacity: 1; transform: none; }
+.side-foot { display: flex; flex-direction: column; align-items: stretch; }
+/* Indexing (paintIdx): the nav's last row: a 14 px ring where the glyph goes, "Indexing files" with its count under it (the
+   pane is too narrow for one line) and a 3 px bar; the pause shows over its right end while the row is hovered or focused */
+.ix { position: relative; display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.ix-go {
+  display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; align-content: center; column-gap: 8px; width: 100%; min-height: 24px; padding: 0 10px;
+  border: 0; border-radius: var(--r2); background: transparent; color: var(--t2); font-size: 12px; font-weight: 500; text-align: left; white-space: nowrap;
+}
+.ix-go:hover { color: var(--t1); }
+.ix-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ix-n { grid-column: 2; font-variant-numeric: tabular-nums; }
+.ix .ix-btn { position: absolute; top: -4px; right: 0; width: 24px; height: 24px; opacity: 0; transition: opacity var(--d-out) var(--ease-out); }
+.ix:hover .ix-btn, .ix:focus-within .ix-btn { opacity: 1; }
+.ix > .progress { margin: 0 10px; }
+.ix-mark { display: grid; place-items: center; width: 14px; height: 14px; flex: none; }
+.ix-mark > * { grid-area: 1 / 1; }
+.ix-mark svg { transform: rotate(-90deg); }
+.ix-mark .tr { stroke: var(--s2); }
+.ix-mark .arc { stroke: var(--accent-text); transition: stroke-dasharray 200ms linear, opacity var(--dur) var(--ease); }
+.ix-mark[data-look="dim"] .arc { opacity: .5; }
+.ix-mark[data-look="off"] .arc { stroke: var(--t3); }
+.ix-mark[data-look="spin"] svg { animation: spin 900ms linear infinite; }
+.ix-mark[data-look="dot"] svg, .ix-mark:not([data-look="dot"]) .sdot { display: none; }
+/* Close (an .icon-btn.fill): the top bar's last control, over the page's top right corner */
+#closeBtn { position: absolute; top: 8px; right: 4px; z-index: 30; }
+
+.nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; position: relative; }
+/* The list is the only part that scrolls (so the rows' focus rings keep room inside it); the pinned pages never do */
+.nav-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; z-index: 1; margin: -4px -4px 0; padding: 4px 4px 0; }
+.nav-pin { flex: none; display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 1; margin-top: 4px; }
+/* One highlight slides to where you are (placeNavInd); the row it's on doesn't fill itself */
+.nav-ind { position: absolute; left: 0; top: 0; border-radius: var(--r3); background: var(--teal-sel); box-shadow: inset 0 0 0 .5px var(--teal-rim); pointer-events: none;
+  transition: transform 200ms var(--ease-out), width 200ms var(--ease-out), height 200ms var(--ease-out), border-radius 200ms var(--ease-out); }
+.nav:not(.has-ind) .nav-ind { display: none; }
+.nav.has-ind .is-ind, .nav.has-ind .is-ind:hover { background: transparent; box-shadow: none; }
+.nav-rings { position: relative; }
+.nav-b {
+  display: flex; align-items: center; flex: none; gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0; border-radius: var(--r3);
+  background: transparent;
+  color: var(--t2);
+  font-size: 13.5px; font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  transition: box-shadow var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out);
+}
+.nav-b:hover, .nav-b[aria-current="page"] { color: var(--t1); }
+/* the page's icon, flat */
+.nav-b .i { display: grid; place-items: center; width: 14px; }
+/* before the highlight is placed: the page fills, unless its ring or section is shown */
+.nav:not(.has-ind):not(:has(.nav-list .on)) .nav-b[aria-current="page"] { background: var(--teal-sel); }
+/* Its rings, its sections: plain rows */
+.nav-rings { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px; }
+.nav-ring {
+  display: flex; align-items: center; flex: none; gap: 8px; height: 34px; padding: 0 8px 0 10px;
+  border: 0; border-radius: var(--r3); background: transparent; color: var(--t2); font-size: 13.5px; text-align: left;
+  transition: box-shadow var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out);
+}
+.nav-ring:hover { color: var(--t1); transition-duration: var(--d-in); }
+.nav-ring.on { background: var(--teal-sel); color: var(--t1); font-weight: 600; }
+.nav-ring .nl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-ring.sub { font-size: 13px; }   /* 14 px in per level (padding-left, shell.js) */
+/* A ring turned off (Opens when, Active): "Off" in meta ink right of its name in the nav, top right on the trigger card */
+.ring-off { flex: none; margin-left: auto; color: var(--t3); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; }
+/* Rename (the row's menu): a field where the row was, its text where the name was (margin-left, shell.js) */
+.nav-ring.lifted { opacity: .45; }   /* dragged onto the ring as a sub ring (pills.js navDrag) or up or down the nav (navReorder) */
+/* Ordering rings by drag: a 2 px bar in the gap the ring would drop into (moved by transform, shell.js navReorder) */
+.nav-drop { position: absolute; top: 0; z-index: 2; height: 2px; border-radius: 999px; background: var(--line-hi); pointer-events: none; transition: opacity var(--d-in) var(--ease-out); }
+.nav-rings .nav-rename { flex: none; width: auto; height: 34px; padding: 0 8px; font-size: 13.5px; font-weight: 600; }
+/* A ring with sub rings: a 12 px chevron at the row's right folds them (turned left while shut) */
+.nav-par { position: relative; display: flex; flex-direction: column; }
+.nav-par > .nav-ring { padding-right: 28px; }
+.nav-par:has(> .nav-rename) > .nav-fold { display: none; }
+.nav-fold { position: absolute; right: 10px; top: 11px; display: grid; place-items: center; width: 12px; height: 12px; padding: 0; border: 0;
+  background: transparent; color: var(--t3); transition: color var(--d-out) var(--ease-out); }
+.nav-fold::before { content: ""; position: absolute; inset: -6px; }   /* a 24 px target */
+.nav-fold:hover, .nav-par:has(.nav-ring.on) .nav-fold { color: var(--t2); }
+.nav-par:has(.nav-fold:hover) > .nav-ring { color: var(--t1); }
+.nav-fold.shut { transform: rotate(-90deg); }
+/* New ring closes the list: a hairline, then the add action */
+.nav-end { height: 1px; margin: 6px 8px 4px 10px; background: var(--line-soft); }
+.nav-rings .nav-new { align-self: flex-start; }
+
+.body { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+/* Every page fills the window under the nav: a top bar over the canvas and (most pages) the inspector, each scrolling on its own */
+.view { flex: 1; min-width: 0; min-height: 0; overflow: hidden; outline: none; }
+.view > .page { height: 100%; }
+.wb, .rb, .pill-panel.editor { display: grid; grid-template-columns: minmax(0, 1fr) 348px; grid-template-rows: var(--bar) minmax(0, 1fr); gap: var(--box-gap); height: 100%; min-height: 0; }
+.wb.solo, .rb:not(.has-pane):not(.editing) { grid-template-columns: minmax(0, 1fr); }
+/* A page's title row (the page's title, a ring's name; the pill editor's Back and the pill's name), --bar high across canvas
+   and right pane, on the sky; dragging it moves the window. Its right padding keeps the title clear of the window's ×
+   (#closeBtn: 4 + 28 + a 12 gap) */
+.page-top, .page-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; height: var(--bar); min-width: 0; padding: 0 44px 0 8px; user-select: none; -webkit-user-select: none; }
+.page-top h2, .page-head h2 { font: 600 18px/1.2 var(--font-d); white-space: nowrap; }
+.canvas { position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 12px 24px 20px; }
+
+.fade-in { animation: fadeIn 200ms var(--ease) both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Buttons (design-core): --s3 with t2 text, t1 on hover; .primary the accent; .ghost no fill; an add action is a
+   ghost button with a 13 px plus */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: var(--ctl); padding: 0 14px;
+  border: 0; border-radius: var(--r2);
+  background: var(--s3); color: var(--t2);
+  font-weight: 600; font-size: 13.5px; white-space: nowrap; text-decoration: none;   /* (a link styled as a button too) */
+  position: relative;
+  /* Hover (one rule: --hover over whatever it is) comes on fast and fades slowly; a press goes down in 100 ms and springs back */
+  transition: box-shadow var(--d-out) var(--ease-out), border-color var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out),
+    background-color var(--d-out) var(--ease-out), transform var(--d-spring) var(--spring);
+}
+.btn:hover { color: var(--t1); transition-duration: var(--d-in), var(--d-in), var(--d-in), var(--d-in), var(--d-spring); }
+.btn:active { transform: scale(.97); transition-duration: var(--d-in), var(--d-in), var(--d-in), var(--d-in), var(--d-press); transition-timing-function: var(--ease-out); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-h); box-shadow: none; color: var(--on-accent); }
+/* Busy (busyBtn): the label hides under a spinner and the button keeps its width */
+.btn.busy { color: transparent !important; pointer-events: none; }
+.btn.busy[disabled] { opacity: 1; }
+.btn.busy::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--t2); animation: spin 700ms linear infinite, fadeBg var(--d-pop) var(--ease-out);
+}
+.btn.primary.busy::after { border-top-color: var(--on-accent); }
+.btn.primary:active { background: var(--accent-p); }
+.btn.danger, .btn.danger:hover { color: var(--danger); }
+.btn.danger.solid { background: var(--danger-solid); color: var(--t1); }
+.btn.danger.solid:hover { background: var(--danger-solid-h); }
+/* Quiet: no fill until hovered */
+.btn.ghost { background: transparent; color: var(--t2); }
+.btn.ghost:hover { color: var(--t1); }
+.btn.sm { height: var(--ctl-sm); padding: 0 12px; font-size: 12px; }
+.btn[disabled] { opacity: .4; pointer-events: none; }
+.btn.big { height: 44px; width: 100%; }
+
+/* Icon buttons, one component in three looks: bare (28, 26 as .sm for hover controls), .fill (a --s2 square: back, close)
+   and .round (a 24 + on --chip, its glyph 12; accent while its picker is open) */
+.icon-btn {
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: var(--r2);
+  background: transparent; color: var(--t2);
+  position: relative; isolation: isolate;
+  transition: color var(--d-out) var(--ease-out);
+}
+.icon-btn.sm { width: var(--ctl-sm); height: var(--ctl-sm); }
+.icon-btn.fill { background: var(--s2); }
+.icon-btn.round {
+  width: 24px; height: 24px; border-radius: var(--rf);
+  background: var(--chip); box-shadow: inset 0 0 0 .5px var(--line);
+  transition: opacity var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out), background-color var(--d-out) var(--ease-out), box-shadow var(--d-out) var(--ease-out), transform var(--d-spring) var(--spring);
+}
+.icon-btn.round svg { stroke-width: 1.9; }
+/* it grows under the pointer */
+.icon-btn.round:hover { transform: scale(1.18); transition-duration: var(--d-in), var(--d-in), var(--d-in), var(--d-in), var(--d-spring); }
+.icon-btn.round[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.icon-btn.round[aria-expanded="true"]::before { display: none; }
+/* The hover fill grows from 60 % instead of popping in; the glyph presses */
+.icon-btn::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--hover);
+  opacity: 0; transform: scale(.6); transition: opacity var(--d-out) var(--ease-out), transform var(--d-out) var(--ease-out);
+}
+.icon-btn:hover { color: var(--t1); transition-duration: var(--d-in); }
+.icon-btn:hover::before { opacity: 1; transform: none; transition-duration: var(--d-in); }
+.icon-btn > svg { transition: transform var(--d-spring) var(--spring); }
+.icon-btn:active > svg { transform: scale(.86); transition: transform var(--d-press) var(--ease-out); }
+.icon-btn.danger:hover { color: var(--danger); }
+/* Copy buttons: the glyph cross-scales into a check for a moment (copyDone) */
+.swap { position: relative; display: grid; flex: none; }
+.swap > .i { grid-area: 1 / 1; transition: opacity var(--d-pop) var(--ease-out), transform var(--d-spring) var(--spring); }
+.swap > .i + .i { opacity: 0; transform: scale(.4); color: var(--accent-text); }
+.done .swap > .i:first-child { opacity: 0; transform: scale(.4); }
+.done .swap > .i + .i { opacity: 1; transform: none; }
+
+/* Text field: --s1 with a white 10 % rim; focus brightens the rim to --line-hi, no ring */
+.input {
+  width: 100%; height: var(--ctl);
+  padding: 0 12px;
+  border: 0; border-radius: var(--r2);
+  background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--rim); box-shadow: var(--rim-sh);
+  color: var(--t1);
+  transition: box-shadow var(--d-in) var(--ease-out);
+}
+textarea.input { height: auto; min-height: 72px; padding: 8px 12px; line-height: 1.5; }
+/* One shake on the field that's wrong (shake()), never while typing */
+.shake { animation: shake 400ms ease-in-out; }
+@keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.input::placeholder { color: var(--t3); }
+.input:focus { --rim-sh: inset 0 0 0 1px var(--line-hi); outline: none; }
+.input:focus-visible { outline: none; }
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+
+.field { display: grid; gap: 8px; margin-bottom: 0; min-width: 0; }
+.field > label, .field-label { font-weight: 600; font-size: 13px; color: var(--t1); }
+.hint { font-size: 12px; color: var(--t2); }
+.hint.dim { color: var(--t3); }
+
+/* Segmented (and the colour picker, .pc-seg): a --s3 track with 2 px round 24 px segments; the picked one is white 20 % */
+.seg {
+  display: inline-flex; flex-wrap: wrap; gap: 0;
+  padding: 2px;
+  background: var(--s3);
+  border-radius: var(--r2);
+  max-width: 100%;
+  position: relative;
+}
+.seg-b {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 24px; padding: 0 8px;
+  border: 0; border-radius: var(--r1);
+  background: transparent; color: var(--t2);
+  font-weight: 600; font-size: 12px;
+  position: relative; z-index: 1;
+  transition: box-shadow var(--d-out) var(--ease-out), color var(--d-pop) var(--ease-out);
+}
+.seg-b:hover { color: var(--t1); transition-duration: var(--d-in); }
+.seg-b.on { background: var(--seg-on); color: var(--t1); box-shadow: none; }
+.seg-b:disabled { opacity: .4; cursor: default; box-shadow: none; }
+/* One fill slides to the picked segment (segmented: placeInd); until it's placed the segment fills itself */
+.seg-ind {
+  position: absolute; left: 0; top: 0; border-radius: var(--r1); background: var(--seg-on); pointer-events: none;
+  transition: transform var(--d-fast) var(--spring-fast), width var(--d-fast) var(--spring-fast), height var(--d-fast) var(--spring-fast);
+}
+.seg:not(.has-ind) .seg-ind { display: none; }
+.seg.has-ind .seg-b.on { background: transparent; }
+.seg.fill { display: flex; }
+.seg.fill .seg-b { flex: 1 1 auto; }
+
+/* (the switch itself is in menu.css) A switch row is a row: the name left, the switch right; flag() makes one too */
+.switch-row { display: flex; align-items: center; gap: 12px; min-height: var(--row); cursor: pointer; }
+.switch-row.off { cursor: default; }
+.switch-row .sw-text { flex: 1; font-weight: 600; }
+.switch-row .sw-sub { display: block; font-weight: 500; color: var(--t2); font-size: 12px; }
+
+/* Dropdown: 30 px, --s3, no border, 600 --t1, a 14 px --t2 caret; open it is --sel */
+.dd {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%; height: var(--ctl);
+  padding: 0 6px 0 9px;
+  border: 0; border-radius: var(--r2);
+  background: var(--s3); box-shadow: var(--rim-sh, 0 0 transparent); color: var(--t1); font-weight: 600;
+  text-align: left;
+  transition: box-shadow var(--d-out) var(--ease-out), background-color var(--d-out) var(--ease-out);
+}
+.dd:hover { transition-duration: var(--d-in); }
+.dd[aria-expanded="true"] { background: var(--sel); }
+.dd-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-label.ph { color: var(--t3); }
+.dd-caret { color: var(--t2); flex: none; display: flex; transition: transform var(--d-flat) var(--spring-flat); }
+.dd[aria-expanded="true"] .dd-caret { transform: rotate(180deg); }
+.dd.inline { width: auto; min-width: 160px; }
+/* a value chip in a sentence: the chip look, opening a list */
+
+/* (popups and the one list: menu.css) A pill opening from the ring (morph): the pill becomes the editor's card; the rest of the page fades across. The window
+   itself (root) just swaps, so the nav's own motion shows through. */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+::view-transition-group(pill-hero) { z-index: 2; animation-duration: var(--d-flat); animation-timing-function: var(--spring-flat); }
+/* (the ring pill and the editor's differ in shape: each snapshot keeps its own, centred, while they crossfade) */
+::view-transition-old(pill-hero), ::view-transition-new(pill-hero) { width: 100%; height: 100%; object-fit: contain; animation-duration: 200ms; }
+::view-transition-old(pill-page) { animation: fadeOut 120ms var(--ease-exit) both; }
+::view-transition-new(pill-page) { animation: fadeBg 260ms var(--ease-out) 80ms both; }
+/* Tooltips (initTips, from title): the dropdowns' popup surface; the first waits 600 ms, then rises 3 px from .97; a
+   neighbour's within 400 ms shows at once */
+.tip {
+  position: fixed; z-index: 70; max-width: 280px; padding: 6px 9px; border-radius: var(--r2); pointer-events: none;
+  background: var(--pop); color: var(--t1); font-size: 12px; font-weight: 600; line-height: 1.35; box-shadow: var(--pop-shadow);
+  opacity: 0; transform: translateY(3px) scale(.97);
+  transition: opacity 80ms var(--ease-out), transform 80ms var(--ease-out);
+}
+.tip.below { transform: translateY(-3px) scale(.97); }
+.tip.on { opacity: 1; transform: none; transition-duration: 125ms; }
+.tip.now { transition-duration: 0s; }
+.dd-head .chip-input { margin: 0 8px 4px; }
+.step-ico {
+  width: 32px; height: 32px; flex: none;
+  display: grid; place-items: center;
+  border-radius: var(--r2); background: var(--s2); color: var(--t2);
+}
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 8px; border-radius: var(--rf);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: var(--rim); color: var(--t2);
+}
+.badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+
+/* Key cap: white 10 % with a dark bottom edge, 11.5 / 600 --t1 */
+kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 22px; padding: 0 7px; min-width: 24px;
+  border-radius: var(--r1);
+  background: var(--rim); box-shadow: inset 0 -1px 0 var(--cap-edge);
+  font: 600 11.5px/1 var(--font);
+  color: var(--t1);
+}
+
+.ring-fit { position: relative; width: 100%; flex: none; }
+.ring-stage { position: absolute; left: 50%; top: 0; width: 500px; height: 256px; transform-origin: 50% 0; }
+/* How many pills the ring holds of the most it can (RING_MAX), in the canvas's top right corner */
+.ring-count { position: absolute; right: 14px; top: 14px; padding: 0 10px; border-radius: var(--rf); line-height: 26px; font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+/* The ring pills' glass (the native pill's) */
+.rpill {
+  border: 1px solid var(--pill-edge); border-radius: var(--rf);
+  --pill-bg: var(--pill-tint);
+  background: var(--pill-bg);
+  box-shadow: var(--pill-sh);
+  color: var(--t1); font-size: 13px; font-weight: 600;
+  position: absolute; width: 150px; height: 40px;   /* the ring's look sets both (placeRing) */
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 15px;   /* with the border, overlay.slint's row-in */
+  -webkit-backdrop-filter: var(--pill-filter); backdrop-filter: var(--pill-filter);
+  transition: background var(--d-out) var(--ease-out), border-color var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out), box-shadow var(--d-out) var(--ease-out),
+    scale var(--d-spring) var(--spring), opacity var(--d-out) var(--ease-out),
+    width var(--d-flat) var(--spring-flat), height var(--d-flat) var(--spring-flat);
+  cursor: grab;
+  z-index: 2;
+}
+/* Hover = the native ring's hot pill: tinted acrylic, the pill's color (--pc-tint, 30 %) over the dark glass with a same-hue
+   hairline (--pc-line); text and logo stay light. app.rs hot_tint does the same. Like the native ring it leans toward the
+   cursor and stretches after it instead of growing: script sets its inline transform (elastic in pills.js), so press and
+   drag-over use the separate scale property. */
+.rpill:hover { background: linear-gradient(var(--pc-tint), var(--pc-tint)), var(--pill-bg); border-color: var(--pc-line); color: var(--hot);
+  transition-duration: var(--d-in), var(--d-in), var(--d-in), var(--d-in), 120ms, var(--d-in), var(--d-flat), var(--d-flat);
+  transition-timing-function: var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--spring-flat), var(--spring-flat); }
+.rpill:active { scale: .96; }
+.rpill.out { animation: pillOut 140ms var(--ease-exit) both; pointer-events: none; }
+@keyframes pillOut { to { opacity: 0; transform: scale(.8); } }
+.rpill:hover svg.logo path { fill: var(--hot); transition: fill var(--dur) var(--ease); }
+.rpill .rl, .sc-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A pill's label is as tall as its 16 px icon (the tall default line box sat the text ~1 px low): the capitals' middle meets
+   the icon's. The 2 px under it only keep the descenders inside the ellipsis clip. */
+.rpill .rl { line-height: 16px; padding-bottom: 2px; text-align: center; }
+.rpill.only { width: 46px; height: 46px; padding: 0; gap: 0; border-radius: 50%; }
+.rpill.only > svg, .rpill.only > img { display: block; margin: auto; }
+.rpill svg.lic { flex: none; color: var(--t1); stroke-width: 2; }   /* as overlay.slint draws ring icons */
+.rpill:hover svg.lic, .rpill.hot svg.lic { color: var(--hot); }
+.rpill.hot { background: linear-gradient(var(--pc-tint), var(--pc-tint)), var(--pill-bg); border-color: var(--pc-line); color: var(--hot); }
+.rpill.hot svg.logo path { fill: var(--hot); }
+/* A pill's own icon colour (pills.js tintIcon, iconColor) at rest, anywhere its icon shows; hovered or hot it is --hot as above */
+svg.lic.ic-own { color: var(--ic); }
+svg.logo.ic-own path { fill: var(--ic); }
+/* A pill that just arrived springs up from .6 as it fades in */
+.rpill.enter { animation: pillIn var(--d-flat) var(--spring-flat) both; }
+.rpill.new { animation: pillGrow var(--d-spring) var(--spring) both, fadeBg 120ms linear both; }   /* after .enter: a new pill is both */
+@keyframes pillIn { from { transform: scale(.85); opacity: 0; } }
+@keyframes pillGrow { from { transform: scale(.6); } }
+img.uicon { display: block; flex: none; object-fit: contain; border-radius: 4px; }
+
+/* A ring pill picked up leaves its place empty; what follows the pointer is a real pill (.float, on the body: the ring's glass
+   and the pill's colour, lifted by script to 1.04 with the popup shadow). A card picked up dims. */
+.rpill.dragging { opacity: 0; transition: none; }
+.rpill.float { position: fixed; left: 0; top: 0; z-index: 65; margin: 0; pointer-events: none; cursor: grabbing; transform-origin: 50% 50%; transition: none; will-change: transform;
+  box-shadow: var(--pop-shadow); }
+.rpill.float > * { opacity: var(--k, 1); }
+.rpill { touch-action: none; }
+.sc-main { touch-action: pan-y; }
+.scard.lifted .sc-main { opacity: .45; }
+/* Dragging: the grabbing cursor from a cover over the page, under the float (a rule on every element, html.rdrag *,
+   restyled the whole page as a drag began and ended) */
+html.rdrag { user-select: none !important; }
+html.rdrag body::after { content: ""; position: fixed; inset: 0; z-index: 64; cursor: grabbing; }
+
+.steps { display: grid; gap: 8px; }
+.step {
+  border: 1px solid var(--line-soft); border-radius: var(--r4);
+  background: var(--s1);
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), opacity var(--dur);
+}
+.step[data-open="true"] { border-color: var(--line); background: var(--s2); }
+.step.drop-before { box-shadow: 0 -3px 0 -1px var(--focus); }
+.step.drop-after { box-shadow: 0 3px 0 -1px var(--focus); }
+.step.dragging { opacity: .4; }
+.step-head { display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 2px; }
+.grip { cursor: grab; }
+.step-main {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 4px; border: 0; border-radius: var(--r2);
+  background: transparent; text-align: left; color: var(--t1);
+}
+.step-sum { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.step-sum em { font-style: normal; color: var(--accent-text); }
+.step-sum .warn { color: var(--warn); }
+.step-body { padding: 4px 14px 6px 14px; }
+.step-body .field:last-child { margin-bottom: 8px; }
+/* Lanes: an If / Jev step's steps for yes and for no, on a neutral rail inside its card */
+.lanes { display: grid; gap: 6px; padding: 0 8px 10px 22px; }
+.lane { display: grid; gap: 6px; padding-left: 12px; border-left: 2px solid var(--line); }
+.lane-h { display: flex; align-items: center; gap: 6px; min-height: 26px; border-radius: var(--r2); font-size: 12px; transition: background var(--dur) var(--ease); }
+.lane-h.over { background: var(--accent-soft); }
+.lane-l { color: var(--t2); font-weight: 600; }
+.lane .steps { gap: 6px; }
+.lane .step-head { padding: 2px 4px 2px 0; }
+.lane .step-main { padding: 4px 2px; gap: 8px; font-size: 13px; }
+.lane .step-ico { width: 26px; height: 26px; border-radius: var(--r2); }
+
+.tpl-edit {
+  min-height: var(--ctl); padding: 5px 12px;
+  border: 0; border-radius: var(--r2);
+  background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--rim); box-shadow: var(--rim-sh);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  line-height: 1.5;
+  transition: box-shadow var(--d-in) var(--ease-out);
+  cursor: text;
+}
+/* the prompt field: a pill's prompt, a long instruction */
+.tpl-edit.multi { min-height: 104px; padding: 12px 13px; border-radius: var(--r4); background: var(--s0); line-height: 1.55; }
+.tpl-edit:focus { --rim-sh: inset 0 0 0 1px var(--line-hi); outline: none; }
+.tpl-edit:focus-visible { outline: none; }
+.tpl-edit:empty::before { content: attr(data-ph); color: var(--t3); pointer-events: none; }
+/* Token: a datum in a field, a data reference, a chip input's value, the datum an input takes (.dd.in-ref): 21 px,
+   --accent-soft, --accent-text 12 / 600; .warn the warn ink, .hi a --line-hi rim; a removable one shows its 16 px x on hover */
+.token {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  height: 21px; padding: 0 8px; margin: 0 1px;
+  border: 0; border-radius: var(--r1);
+  background: var(--accent-soft); box-shadow: var(--rim-sh, 0 0 transparent); color: var(--accent-text);
+  font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; vertical-align: baseline; text-align: left;
+  transition: box-shadow var(--d-out) var(--ease-out), background-color var(--d-out) var(--ease-out);
+}
+span.token[contenteditable="false"] { user-select: all; -webkit-user-select: all; cursor: default; }
+.token .tv { margin-left: 2px; color: var(--t3); font-weight: 500; }
+.token .vt { overflow: hidden; text-overflow: ellipsis; }
+.token.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.token.warn .i { color: var(--warn); }
+.token.hi { --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.token > .icon-btn { width: 16px; height: 16px; margin-right: -4px; opacity: 0; transition: opacity var(--d-out) var(--ease-out); }
+.token:hover > .icon-btn, .token:focus-within > .icon-btn { opacity: 1; transition-duration: var(--d-in); }
+/* a template field's one "+ Add data" (the data picker), under it */
+.tpl .add-data { margin-top: 6px; }
+/* Chip (radios, chipChecks, a value chip like the trigger's apps): --s4, t1; picked (aria-checked) the accent */
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 28px; padding: 0 10px;
+  border: 0; border-radius: var(--r2);
+  background: var(--s4); color: var(--t1);
+  font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  transition: box-shadow var(--d-out) var(--ease-out), background-color var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out);
+}
+.chip:hover { transition-duration: var(--d-in); }
+.chip .i, .chip .caret { display: inline-flex; color: var(--t2); }
+.chip[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.chip[aria-checked="true"]:hover { background: var(--accent-h); box-shadow: none; }
+.chip[aria-checked="true"] .i { color: inherit; }
+
+.keys { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Key chip (N82): a whole combo on one key-cap surface ("Ctrl + Pen button 1"), cut short with … when narrow; its × on
+   it (a ring's Keys list puts the × in its end column instead); the gesture, abbreviation and "+N" chips are the same */
+.keychip {
+  display: inline-flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; max-width: 100%;
+  height: 24px; padding: 0 8px;
+  border: 0; border-radius: var(--r1); background: var(--rim); box-shadow: inset 0 -1px 0 var(--cap-edge);
+  color: var(--t1); font: 600 12px/1 var(--font); white-space: nowrap;
+}
+.kc-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
+.keychip .plus { color: var(--t3); padding: 0 3px; }
+.keychip > .icon-btn:last-child:not(:first-child) { width: 20px; height: 20px; }
+.keychip:has(> .icon-btn:last-child:not(:first-child)) { padding-right: 2px; }
+/* the recorder: a key chip's height and edge, its Cancel a 20 px button on it */
+.keychip.rec { flex: none; padding: 0 2px 0 10px; background: var(--s1); box-shadow: none; color: var(--t2); }
+.rec-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--box-red); margin-right: 8px; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.rec-msg { color: var(--warn); font-size: 12.5px; margin-top: 8px; }
+.keychip.rec .rec-cancel { height: 20px; margin-left: 10px; padding: 0 8px; border-radius: var(--r1); font-size: 12px; }
+
+.pw-wrap { position: relative; flex: 1 1 140px; min-width: 0; }
+/* a test's result: ok or danger ink after a status dot */
+.test-res { font-size: 13.5px; }
+.test-res.ok { color: var(--ok); }
+.test-res.bad { color: var(--danger); }
+.test-res.busy { color: var(--t2); }
+.test-res:is(.ok, .bad):not(:empty)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+/* The model dialog's list: the dropdown's rows without the popup */
+.pick-list { border-radius: var(--r4); background: var(--s0); box-shadow: inset 0 0 0 .5px var(--hair); }
+.pick-list .dd-list { max-height: 200px; }
+
+/* Slider rows: a 4 px --track filled with the accent at 40 %, a 16 px t1 thumb, the value right-aligned; the label column is 104 px */
+.slider-row { display: flex; align-items: center; gap: 12px; }
+.slider-row output { min-width: 52px; text-align: right; font-weight: 600; font-size: 13px; flex: none; font-variant-numeric: tabular-nums; }
+input[type="range"] {
+  flex: 1; min-width: 72px; height: 28px; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: var(--rf); background: linear-gradient(to right, color-mix(in srgb, var(--accent) 40%, transparent) var(--fill, 30%), var(--track) var(--fill, 30%)); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--t1);
+  transition: transform var(--d-spring) var(--spring), box-shadow var(--d-pop) var(--ease-out); }
+/* the thumb grows under the pointer and more while held, with an --accent-soft halo; the value itself follows the hand */
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.1); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); box-shadow: 0 0 0 6px var(--accent-soft); }
+
+/* Groups and rows, the inspector's one grammar: a group is a 14 / 500 heading over rows of 44 px split by hairlines; a row is
+   its label (13 / 500, left) and its control (right). Text areas, chips that wrap and cards stack under their label (.stack).
+   No sub-lines. Sliders keep a 104 px label column. */
+.grp { display: flex; flex-direction: column; min-width: 0; }
+.gh { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; font: 600 13.5px/1.3 var(--font-d); color: var(--t2); }
+.gh .a { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.row, .rl-field, .lk-row, .pp-row, .io-row { display: flex; align-items: center; gap: 12px; min-height: var(--row); border-top: 1px solid var(--line-soft); }
+.row:first-child, .gh + .row, .rl-field:first-child, .gh + .rl-field, .rl-fields > :first-child, .gh + .lk-row, .gh + .pp-row, .gh + .io-row { border-top: 0; }
+.row > label, .row > .lab, .rl-field > label, .lk-row > .sw-text, .pp-row > .pp-l, .io-row > .sw-text { font-weight: 600; color: var(--t1); white-space: nowrap; font-size: 13.5px; }
+.row > .c { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.row.stack, .rl-field.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+.rl-field > label { flex: 0 0 104px; }
+.rl-field .slider-row { flex: 1; min-width: 0; }
+.rl-fields > .switch-row { border-top: 1px solid var(--line-soft); }
+.rl-fields > .switch-row:first-child { border-top: 0; }
+.rl-fields > [hidden]:first-child + * { border-top: 0; }   /* the first shown row (Size or Width) has no line above */
+.lk-row > .sw-text, .io-row > .sw-text { flex: 1; }
+.rl-field.off, .keychip.off { opacity: .4; }
+
+/* Choice cards (modes, layouts, themes, providers): the art on top in a 52 px --art box, the label under it; the picked one
+   shows by its teal alone */
+.mode-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mode-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mode-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mode-card {
+  position: relative;
+  display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 8px;
+  padding: 8px; border: 0; border-radius: var(--r4); text-align: left;
+  background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--hair); box-shadow: var(--rim-sh); color: var(--t1);
+  font-weight: 600; font-size: 13.5px; line-height: 1.25;
+  transition: box-shadow var(--d-out) var(--ease-out), background var(--d-out) var(--ease-out), transform var(--d-spring) var(--spring);
+}
+.mode-card:hover { transition-duration: var(--d-in), var(--d-in), var(--d-spring); }
+.mode-card:active { transform: scale(.98); transition-duration: var(--d-in), var(--d-in), var(--d-press); }
+.mode-card[aria-checked="true"] { background: var(--teal-sel); --rim-sh: inset 0 0 0 .5px var(--teal-rim); }
+.mode-card[aria-disabled="true"] { opacity: .4; cursor: default; }   /* (radios' disabled option: no hover, no press; still hit, so its title tip shows) */
+.mode-card[aria-disabled="true"]:hover { box-shadow: var(--rim-sh); }
+.mode-card[aria-disabled="true"]:active { transform: none; }
+.mode-card b { display: block; padding: 0 4px 4px; font-weight: 600; }
+.mode-card > span { display: grid; place-items: center; height: 52px; border-radius: var(--r2); background: var(--art); overflow: hidden; }
+.mode-card svg.art { width: 100%; height: 100%; }
+/* art whose light and dark mean the chat panel's own (System, Light, Dark) is drawn as on a dark window in either mode */
+.mode-card > span:has(> svg.art.on-dark) { color-scheme: dark; color: var(--t1); }
+/* art draws in the card's ink (currentColor, --t1) at white-alpha strengths; .a-ink is the dark ink on a light mock */
+.mode-card svg.art .a-ink { fill: var(--art); }
+.mode-card svg.art .a-chip { fill: var(--chip); }   /* Theme's Flat art: the flat bar and pills */
+.mode-card svg.art .a-pop { fill: var(--pop); }
+
+/* Rings → Edit ring: the inspector's second tab, groups of rows */
+.lk { display: flex; flex-direction: column; gap: 20px; }
+.lk h4 { margin: 0; font: 600 13.5px/1.3 var(--font-d); color: var(--t2); min-height: 32px; display: flex; align-items: center; }   /* a group header (.gh) */
+.mode-row.lk-forms { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* the six layouts in two rows of three at any window width */
+.lk > .lk-forms + .switch-row { margin-top: -12px; }
+.lk > .lk-forms + .switch-row + .lk-row, .lk > .lk-row + .lk-spot { margin-top: -20px; }   /* Position and its Pick row: rows under Icons only, as a group's */
+/* Open/close animation: a stage that plays the picked style (a dark desktop to show glass on), the replay button in a corner,
+   then five chips and the Duration */
+.lk-stage { position: relative; overflow: hidden; border-radius: var(--r4); background: var(--desk-bg); }
+.lk-anim { position: relative; height: 176px; }
+.lk-anim > div { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }   /* the ring's middle; mPose scales it to the stage */
+.lk-anim .rpill { left: 0; top: 0; opacity: 0; transition: none; pointer-events: none; }   /* script poses them every frame (hidden till then) */
+.lk-stage .icon-btn { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; }
+.lk-stage .icon-btn:disabled { opacity: .4; pointer-events: none; }
+.lk-motion { --cols: 5; margin-top: 8px; }
+.lk-motion + .rl-fields { margin-top: 8px; }
+.lk-motion + .rl-fields > :first-child, .lk-snd + .rl-fields > :first-child { border-top: 1px solid var(--line-soft); }
+.rl-fields { display: grid; }
+.lk-foot { display: flex; justify-content: flex-end; }
+/* Choice chips (radios of .chip in a .chip-grid; --cols per use): one grid of 28 px chips, the picked one the accent. The ring's
+   animation and sound, Render element's animation. */
+.chip-grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 8px; }
+.chip-grid > .chip { min-width: 0; padding: 0 4px; }   /* a grid cell is the chip's width: 7 days fit a pane */
+.lk-snd { margin-bottom: 8px; }
+.bx-anim { --cols: 3; }
+.if-days { --cols: 7; }
+.lk-vol.rl-field > label { flex-basis: 56px; }
+/* Settings → Theme: the chosen theme's values as slider rows; Bend and Bend width are kept but not in the app yet (40 %) */
+.th-fields { display: grid; }
+.th-card .insp-foot { gap: 8px; }
+.th-card .insp-foot > .danger { margin-right: auto; }   /* Delete look at the left, Reset at the right */
+#layer { position: relative; z-index: 40; }
+.backdrop {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center; padding: 16px;
+  background: var(--scrim);   /* 40 % darker, no blur */
+  animation: fadeBg 200ms var(--ease-out) both;
+}
+@keyframes fadeBg { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  position: relative;
+  width: min(348px, calc(100vw - 32px)); max-height: calc(100vh - 32px);   /* the backdrop's grid grows with it: 100% never holds (its content decides the width, the height), its body scrolls */
+  display: flex; flex-direction: column; padding: 14px;
+  background: var(--sheet-bg); border-radius: var(--box-r);
+  box-shadow: inset 0 0 0 .5px var(--hair), var(--modal-shadow);
+  animation: modalIn 220ms var(--ease-out) both;
+}
+.modal.wide { width: min(600px, calc(100vw - 32px)); }
+/* placeSheet: at the control that asked, left and top inline; without them the backdrop's grid centres it */
+.modal.docked { position: fixed; }
+/* The control that asked, beside its sheet: it stays lit through a hole in the scrim, and clicks pass to the backdrop */
+.backdrop.holed { background: none; }
+.modal-hole { display: none; position: fixed; pointer-events: none; box-shadow: 0 0 0 200vmax var(--scrim); }
+.backdrop.holed > .modal-hole { display: block; }
+@keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+.backdrop.out { animation: fadeOut 160ms var(--ease-exit) both; pointer-events: none; }
+.backdrop.out .modal { animation: modalOut 140ms var(--ease-exit) both; }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes modalOut { to { opacity: 0; transform: scale(.98); } }
+.modal-head { padding-top: 2px; }
+.modal-head h2 { font: 600 18px/1.3 var(--font-d); overflow-wrap: anywhere; }
+.modal-body { margin: 0 -14px; padding: 4px 14px 2px; overflow-y: auto; min-height: 0; }   /* to the sheet's edges: a focus ring isn't cut */
+.modal-body .field:not(:last-child) { margin-bottom: 14px; }
+.seg.nr-tabs { margin: 10px 0 4px; }   /* New ring's New | Paste, over the fields they swap */
+/* A one-line field in a narrow sheet is a row, as in the panels: its label, then the control in a fixed column */
+.modal:not(.wide) .field:has(> input.input, > .dd) { display: flex; align-items: center; gap: 12px; min-height: var(--row); margin: 0; }
+.modal:not(.wide) .field:has(> input.input, > .dd) + .field:has(> input.input, > .dd) { border-top: 1px solid var(--line-soft); }
+.modal:not(.wide) .field:has(> input.input, > .dd) > label { white-space: nowrap; }
+.modal:not(.wide) .field > :is(input.input, .dd) { flex: none; width: 212px; margin-left: auto; }
+.modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 12px; }
+.modal-foot > .btn { flex: 1 1 0; max-width: 156px; }   /* evenly across a sheet; a wide one keeps them this size */
+.modal-foot > .btn:focus { outline: 2px solid var(--focus); outline-offset: 2px; }   /* a mouse opened it too: what Enter would press shows */
+.modal-foot .left { margin-right: auto; }
+/* A full-screen dialog (openModal full: the gesture recorder): the page under it hidden, the window's sky under a 50 %
+   scrim, opaque from its first frame (nothing else is under it but the desktop); the body is the screen, the foot one
+   control row floating at the bottom, the title first */
+.app.under-full { visibility: hidden; }
+.backdrop.full { padding: 0; place-items: stretch; background: linear-gradient(var(--scrim), var(--scrim)), var(--tint-bg), var(--sky-bg); }
+.backdrop.full:not(.out) { animation: none; }
+.modal.full { position: relative; width: 100vw; height: 100vh; max-height: none; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.modal.full .modal-body { position: absolute; inset: 0; margin: 0; padding: 0; overflow: hidden; }
+.modal.full .modal-foot {
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  align-items: center; justify-content: center; gap: 8px 16px; padding: 6px 6px 6px 16px;
+  background: var(--sheet-bg); border-radius: var(--r4); box-shadow: inset 0 0 0 .5px var(--hair), var(--pop-shadow);
+}
+.modal.full .modal-foot > .btn { flex: none; max-width: none; }
+.modal.full .modal-foot h2 { font: 600 14px/1.3 var(--font-d); letter-spacing: -0.015em; }
+.modal.full .modal-foot .left { margin-right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* A help "?" beside a control (helpTip): its sentence as a tooltip on hover and on keyboard focus */
+.help {
+  flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--rf);
+  background: var(--s2); color: var(--t2); font-size: 11px; font-weight: 600; line-height: 1; cursor: help;
+  transition: box-shadow var(--d-out) var(--ease-out), color var(--d-out) var(--ease-out);
+}
+.help:hover { color: var(--t1); transition-duration: var(--d-in); }
+/* a warning's triangle (helpTip's warn) right after its control: bare warn ink, a warn tint on hover */
+.help.warn { background: none; color: var(--warn); }
+.help.warn:hover { color: var(--warn); box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--warn) 16%, transparent); }
+/* a field and its mark on one line (patternField, the models' fields); a pane's heading gives up its stretch for its mark */
+.tip-in { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tip-in > .input { flex: 1 1 auto; min-width: 0; }
+.pane-head > h2:has(+ .help.warn) { flex: 0 1 auto; }
+/* A switch's ? (toggle's help) right after its label; the label gives up its stretch and the ? pushes the switch to the end */
+:has(+ .help.at-label) { flex: 0 1 auto; }
+.help.at-label { margin: 0 auto 0 -4px; }
+/* A stack in the page's title row, centred on the page column (layoutToasts places each toast); it grows downward from this
+   point. Being centred, the max width clears #closeBtn (4 + 28 + an 8 gap) on both sides */
+.toasts { position: fixed; left: calc((100vw + var(--side) + var(--box-gap)) / 2); top: calc(var(--box-gap) + (var(--bar) - 44px) / 2); width: 0; height: 0; z-index: 60; pointer-events: none; }
+.toast {
+  position: absolute; left: 0; top: 0; width: max-content; max-width: calc(100vw - var(--side) - 3 * var(--box-gap) - 80px);
+  transform: translateX(-50%); transform-origin: 50% 100%;
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 6px 16px; border-radius: var(--r4);
+  background: var(--pop); color: var(--t1);
+  box-shadow: var(--pop-shadow);
+  transition: transform var(--d-flat) var(--spring-flat), opacity var(--d-out) var(--ease-out);
+}
+.toast:has(> .btn) { padding-right: 8px; }   /* its button sits close to the edge */
+.toast > * { transition: opacity var(--d-pop) var(--ease-out); }
+.toast.behind > * { opacity: 0; }   /* a tucked-in toast shows only its edge */
+.toast.out { transition: transform 200ms var(--ease-exit), opacity 200ms var(--ease-exit); pointer-events: none; }
+.toast::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }   /* bridges the gaps of the fanned-out stack */
+
+.state-box { display: grid; place-items: center; text-align: center; gap: 12px; min-height: 260px; color: var(--t2); }
+.state-box .load-err { max-width: 560px; padding: 8px 14px; border-radius: var(--r4); background: var(--s1); color: var(--danger); font: 500 13.5px/1.45 var(--font); overflow-wrap: anywhere; }
+.spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--t2); animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* The shimmer slides two 200 % tiles of its gradient by one tile: only a transform moves, so nothing repaints (no GPU) */
+.skeleton { position: relative; overflow: hidden; border-radius: var(--r4); }
+.skeleton::after { content: ""; position: absolute; inset: 0 auto 0 -200%; width: 400%; background: linear-gradient(100deg, var(--s0) 30%, var(--hover) 50%, var(--s0) 70%) 0 0 / 50% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { transform: translateX(50%); } }
+/* Progress: one bar, a 3 px white 12 % track and the accent fill (its <i>, full width, slid in by script's
+   translateX(pct − 100 %) so its round end stays round) */
+.progress { position: relative; display: block; height: 3px; border-radius: var(--rf); background: var(--line); overflow: hidden; }
+.progress > i { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); transform: translateX(-100%); transition: transform 200ms linear; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 760px) {
+  :root { --side: 188px; }
+  .mode-row.four, .mode-row.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+
+/* Reduced motion (System → Reduce motion: html.calm, controls.js paintCalm) keeps the fades (opacity, colour) and drops
+   movement and scale: transitions only fade, and the moving keyframes swap for fades (calmIn / calmOut, menu.css's).
+   Loops (spinners, shimmer, pulse) stop. */
+html.calm, html.calm *, html.calm *::before, html.calm *::after {
+  transition-property: opacity, color, background-color, border-color, box-shadow, fill !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+html.calm .btn:active, html.calm .mode-card:active, html.calm .icon-btn:active > svg, html.calm .icon-btn.round:hover { transform: none; }
+html.calm .icon-btn::before, html.calm .swap > .i { transform: none !important; }
+html.calm .spinner, html.calm .skeleton::after, html.calm .rec-dot,html.calm .shake, html.calm .ix-mark svg { animation: none !important; }
+html.calm .ag-bar.busy::before, html.calm .ag-wrap:has(.ag-bar.busy)::before { content: none; }   /* the builder's travelling glow: a still rim instead */
+html.calm .ag-bar.busy, html.calm .ag-bar.busy:focus-within, html.calm .ag-wrap:has(.ag-bar.busy) { box-shadow: inset 0 0 0 1px var(--line-hi); }
+html.calm .ag-wrap .ag-bar.busy, html.calm .ag-wrap .ag-bar.busy:focus-within { box-shadow: none; }
+html.calm .fade-in, html.calm .save-bar, html.calm .modal, html.calm .rpill.enter { animation-name: calmIn; }
+html.calm .rpill.new { animation-name: none, fadeBg; }
+html.calm .backdrop.out .modal, html.calm .rpill.out { animation-name: calmOut; }
+
+.still *, .still *::before, .still *::after { transition: none !important; animation: none !important; }
+
+
+.chip-input {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  min-height: var(--ctl); padding: 3px 8px;
+  border: 0; border-radius: var(--r2); background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--rim); box-shadow: var(--rim-sh);
+  cursor: text;
+  transition: box-shadow var(--d-in) var(--ease-out);
+}
+.chip-input:focus-within { --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.ci-in { flex: 1 1 80px; min-width: 80px; padding: 4px 2px; border: 0; background: transparent; outline: none; }
+.ci-in::placeholder { color: var(--t3); }
+.input.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+.pat-hint { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px; color: var(--t2); }
+.pat-hint.bad { color: var(--danger); }
+
+.hint.center { text-align: center; padding: 0 8px; }
+.rings-empty { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 60%; text-align: center; color: var(--t3); }
+
+/* Rings: tabs, "opens when", the ring with the selected pill beside it */
+.rb-title { font: 600 18px/1.2 var(--font-d); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The trigger: its row over the canvas, one read-only sentence with its values in --t1, then the keys as caps; Edit at
+   the right opens it in the pane (.when-pane) and shows selected while that is open */
+.when { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 14px 0 16px; }
+.when-edit { flex: none; }
+.when-edit[aria-expanded="true"] { background: var(--sel); --rim-sh: inset 0 0 0 .5px var(--line-hi); box-shadow: var(--rim-sh); color: var(--t1); }
+/* one line, never wrapping: the sentence, then the keys that fit and "+N" (rings.js fitWhen) */
+/* (4 px of padding inside its clip, taken back by the margin: room for its warn mark's focus ring, same size) */
+.when-s { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; padding: 4px; margin: -4px; color: var(--t2); font: 500 13px/1.5 var(--font); }
+.when-t { flex: 0 1 auto; min-width: 0; margin-right: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.when-s > :not(.when-t) { flex: none; }
+.when-t b { color: var(--t1); font-weight: 600; }
+/* an apps list's icons (rings.js whenApps), each the size of the text, before the names */
+.when-ico { display: inline-flex; gap: 3px; margin-right: 4px; vertical-align: -.15em; }
+.when-ico > .pl-ico, .when-ico > svg { width: 1em; height: 1em; }
+.when-more { color: var(--t2); }
+.when-l, .when-w { flex: none; color: var(--t2); font-weight: 500; white-space: nowrap; }
+/* The trigger's pane: a row per rule in one list (what, apps, ×; its field under them), + Or, then Not in, Shared keys, Keys, Order, the note.
+   One run of 44 px rows, a hairline between each. A grid: Keys is its list's label, in a 60 px column (the When line's
+   label and gap), the list beside it; the rest spans both */
+.when-pane .wp { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-content: start; min-height: 0; overflow-y: auto; margin: 16px -10px 0; padding: 0 10px; }
+.when-pane .wp > * { grid-column: 1 / -1; min-width: 0; }
+.when-pane .wp > .switch-row:first-child { margin-bottom: 8px; }   /* Active, then the rules' list */
+/* Cards (.lg) of rows (.lrow.when-f): the label left, its controls right; a rule is its line (.when-sum: "When" or "Or",
+   what it checks in words, a caret) and, open, its own rows under it */
+.when-pane .wp > .lg + .lg { margin-top: 4px; }
+.when-rules > * + * > .lrow:first-child { background-image: linear-gradient(var(--hair), var(--hair)); }   /* (each rule's line: the row hairline .lrow:first-child drops) */
+.when-f { padding-block: 7px; }
+.when-f > .nm { flex: none; }
+.when-f > .c { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex: 1; min-width: 0; }
+.when-f .dd.inline { min-width: 0; max-width: 100%; }
+.when-what > .c { flex-wrap: nowrap; }   /* (Selected, its marks and ×: the dropdown shrinks to an ellipsis, nothing wraps) */
+.when-sum > .nm { width: 48px; }
+.when-sum-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); font-weight: 500; }
+.when-sum-t b { color: var(--t1); font-weight: 600; }
+.when-sum .dd-caret { color: var(--t2); display: flex; transition: transform var(--d-flat) var(--spring-flat); }
+.when-sum[aria-expanded="true"] .dd-caret { transform: rotate(180deg); }
+.when-rule.open > .when-f > .nm { padding-left: 12px; color: var(--t2); }   /* (a rule's own rows, under its line) */
+.when-x { flex: none; }
+/* Site: on its row like the dropdowns, its field 200 px (the placeholder whole), less when the pane is narrow */
+.when-site > .c > .chip-input { flex: 0 1 200px; min-width: 0; padding-block: 2px; }   /* (30 px, the dropdowns' height) */
+.when-site > .c > .chip-input:has(.token) { flex-grow: 1; }   /* (with sites: the row's width, wrapping only past it) */
+/* a rule's field: its label line (and the rule's note mark, placeWhenTip), the field a line of its own under it */
+.when-field { flex-wrap: wrap; gap: 6px; }
+.when-field > :not(.nm, .help) { flex: 1 1 100%; min-width: 0; }
+.when-or { display: flex; align-items: center; min-height: var(--row); background: linear-gradient(var(--hair), var(--hair)) no-repeat 0 0 / 100% 1px; }
+.when-or + .lg > .lrow:first-child { background-image: linear-gradient(var(--hair), var(--hair)); }   /* (Not in: the next row of the run) */
+.when-pane .row .c { flex-wrap: wrap; justify-content: flex-end; }
+/* an apps chip and its clear × (rings.js appsClearable), one unit that never wraps apart: the ×'s room kept, shown while
+   the pair is hovered or focused */
+.apps-c { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 4px; }   /* (4 px: the × hover-scaled to 28 still clears the chip) */
+.apps-c > .apps-b { min-width: 0; }   /* (a long app name ends in … in the dropdown's label) */
+.apps-x { opacity: 0; }
+.apps-c:hover .apps-x, .apps-c:focus-within .apps-x { opacity: 1; }
+/* Where and Under (rings.js cursorConds): each dropdown with its pick, one unit; a rule's on rows of their own */
+.cc { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+/* Keys (shortcutControl list): its label left of one list, a row per key: the chip, the Shared
+   switch and every × centred in one 38 px end column; + Key (the recorder in its place) and + Gesture on the last row,
+   their + on the chips' edge. The label and the first row share the run's hairline */
+.when-pane .wp > .kt-gh { grid-column: 1; align-self: start; min-height: var(--row); padding: 0; color: var(--t1); }
+.when-pane .wp > .kt-gh + .when-keys { grid-column: 2; }
+.when-pane .wp > :not(.switch-row) + .kt-gh, .when-pane .wp > :not(.switch-row) + .kt-gh + .when-keys .kt > .lrow:first-child { background: linear-gradient(var(--hair), var(--hair)) no-repeat 0 0 / 100% 1px; }
+.kt .lrow { min-height: var(--row); gap: 8px; }
+.kt .r { flex: none; color: var(--t2); font-weight: 600; }
+.kt .r > .help.at-label { margin: 0; }
+.kt-end { width: 38px; display: grid; place-items: center; }
+.kt-add { gap: 0; }
+.kt-add > .btn:first-child { margin-left: -6px; padding-left: 6px; }   /* (its focus ring inside the card's clip, N66) */
+.kt-add > .keychip.rec ~ .btn { display: none; }   /* (recording, the row is the recorder's: a click elsewhere ends it anyway) */
+.kt-add > .help.warn { margin-left: 8px; }   /* (the add row has no gap; a key row's 8 px places its clash mark) */
+.when-pane .wp > .lg + .row { border-top: 0; margin-top: 8px; }
+/* another ring's rule checked in between this ring's: read-only, opens that ring */
+.when-other .r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.when-jump { min-width: 0; max-width: 100%; gap: 6px; color: var(--t3); font-weight: 500; }
+.when-jump b { color: var(--t2); font-weight: 600; }
+.when-jump span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Rings page and the pill editor share one frame: the title row across, a column (the trigger's row, the canvas, the
+   builder) and the right pane (the ring's look or the shelf; the inspector), which starts below the title row, so it clears
+   the window's close button (#closeBtn). */
+.rb.editing { display: block; }
+.rb.has-pane, .pill-panel.editor { grid-template-rows: var(--bar) minmax(58px, auto) minmax(0, 1fr) auto; }
+:is(.rb, .pill-panel) > .insp { grid-column: 2; grid-row: 2 / 5; }
+:is(.wb, .rb, .pill-panel) > .insp { padding: 14px; }
+:is(.rb, .pill-panel) > .insp > .pane-tabs { margin-top: 0; }
+:is(.rb, .pill-panel) > .insp .sh-foot { margin: 0; padding: 0; border: 0; }
+:is(.rb, .pill-panel) > .insp .sh-list { margin: 0 -14px; padding: 0 14px; }
+.when-pane .when-or > .btn { padding-inline: 2px 10px; }
+/* The ring's canvas: a photo, so the pills' glass shows as on a desktop; dark on a light page too (N107), its controls
+   (the count, the quick tap's label, Undo, Discard) on glass of their own */
+.rb-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; padding: 0;
+  color-scheme: dark; background: var(--ring-photo); background-blend-mode: color-dodge, normal; }
+.rb-main :is(.ring-count, .tap-l), .rb-main > .undo-b, .rb-main > .save-bar .btn:not(.primary), .tap-slot:has(.tap-p.empty) {
+  background: var(--canvas-glass); -webkit-backdrop-filter: var(--canvas-blur); backdrop-filter: var(--canvas-blur); box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.rb-stage { flex: 1 1 260px; min-height: 220px; display: flex; flex-direction: column; }
+.rb-stage .ring-fit { flex: 1; min-height: 0; overflow: hidden; }
+/* The canvas's foot: Undo (undoButton) left, Discard and Save (saveBar) right, on one line, fixed while a pill's flow scrolls.
+   The flow ends above them, so they cover no step; the ring keeps a row for them when the quick tap leaves no room (placeFoot) */
+:is(.rb-main, .ed-main) > .undo-b { position: absolute; left: 16px; bottom: 16px; z-index: 4; }
+.save-bar { position: absolute; right: 16px; bottom: 15px; z-index: 4; display: flex; gap: 8px; animation: fadeIn var(--d-pop) var(--ease-out); }
+.save-bar[hidden] { display: none; }
+.rb-main.foot-row { padding-bottom: 37px; }
+.ed-main:has(> .undo-b:not([hidden]), > .save-bar:not([hidden])) > .ed-canvas { bottom: 60px; border-bottom: .5px solid var(--hair); }
+/* The builder's row: the bar, flat, across the box */
+.ag-wrap { display: flex; align-items: flex-start; min-width: 0; padding: 6px 8px; }
+.ag-wrap:has(.ag-in:focus) { box-shadow: inset 0 0 0 1px var(--line-hi); }
+.ag-wrap > .agent { flex: 1 1 304px; min-width: 0; margin: 0; }
+.ag-wrap .ag-bar, .ag-wrap .ag-bar:focus-within { max-width: none; background: none; box-shadow: none; }
+.ag-wrap .agent > :is(.ag-err, .ag-q) { padding: 0 6px 6px 16px; }
+.ag-wrap .ag-q-t { max-height: 30vh; overflow-y: auto; }
+.ag-wrap .ag-join, .ag-wrap .ag-join:focus-within { background: none; box-shadow: none; }
+/* building: the bar's travelling glow goes round the box, whose surface it then wears (N11); ::after covers all but the
+   edge. The size for the glow's cq units is the row's height, fixed: the bar, and a draft's Discard and Apply if it's refined */
+.ag-wrap:has(.ag-bar.busy) { position: relative; isolation: isolate; overflow: hidden; height: 56px; container-type: size; --edge-x: 16px; --edge-y: 12px;
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar-base); }
+.ag-wrap:has(.ag-join .ag-bar.busy) { height: calc(56px + var(--row)); }
+.ag-wrap .ag-bar.busy { overflow: visible; isolation: auto; container-type: normal; }
+.ag-wrap .ag-bar.busy::before, .ag-wrap .ag-bar.busy::after { content: none; }
+.ag-wrap:has(.ag-bar.busy)::before { content: ""; position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; z-index: -2; pointer-events: none;
+  background: radial-gradient(closest-side, var(--t2), transparent); animation: agEdge 2.8s linear infinite; }
+.ag-wrap:has(.ag-bar.busy)::after { content: ""; position: absolute; inset: 1px; z-index: -1; pointer-events: none; border-radius: calc(var(--box-r) - 1px);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar-base); }
+/* The quick tap: its own slot under the ring (not in it), a full ring pill (the look's width and height, pills.js
+   sets them) after its label */
+.tap-slot { flex: none; align-self: center; display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+.tap-l { padding: 0 12px; border-radius: var(--rf); line-height: 28px; font-size: 12px; font-weight: 600; }
+/* with no tap pill the label and its + are one glass pill */
+.tap-slot:has(.tap-p.empty) { gap: 0; height: 40px; padding: 0 4px; border-radius: var(--rf); }
+.tap-slot:has(.tap-p.empty) .tap-l { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.tap-slot:has(.tap-p.empty.over) .tap-l { opacity: 0; }   /* (it would show through the pill held over it) */
+.tap-p { position: relative; flex: none; cursor: grab; }
+/* a drop target, or the slot whose list is open, is --sel with a --line-hi rim, never the accent */
+.tap-p.empty { width: 44px; height: 32px; padding: 0; border-color: transparent; background: var(--s3); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--t2); color-scheme: inherit; cursor: pointer; }
+.tap-p.empty svg.lic { color: inherit; }
+.tap-p.empty:hover { border-color: var(--line-hi); background: var(--hover); color: var(--t1); }
+.tap-p.picked, .tap-p.over { border-color: var(--line-hi); background: linear-gradient(var(--sel), var(--sel)), var(--pill-bg); color: var(--t1); }
+.tap-p.empty.picked, .tap-p.empty.over { background: var(--sel); }
+.tap-p.set.over { scale: 1.04; }
+.tap-p.lifted { opacity: .45; }
+/* Selected: a --teal-rim edge and a --teal-sel lift over the glass (the hot tint, as on the pill editor's own pill, wins) */
+.rpill.sel { border-color: var(--teal-rim); }
+.rpill.sel:not(.hot):not(:hover):not(.disc) { background: linear-gradient(var(--teal-sel), var(--teal-sel)), var(--pill-bg); }
+/* An icons-only ring without the pills' background (look.iconBg off, app.rs Comp::bare): a round pill is only its icon at
+   rest, as .disc; hovered, hot or selected its glass comes back */
+.ring-stage.bare .rpill.only:not(:hover):not(.hot):not(.sel) { border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The hovered pill's border is the look's Hover border wide (look.hoverEdge, --hover-edge from pills.js stageLook; app.rs
+   Comp::edge_width): an inset ring in its hover hue inside the 1 px border, so nothing moves; last, so it eases in */
+.ring-stage .rpill:not(.disc):hover, .ring-stage .rpill.hot:not(.disc) { box-shadow: var(--pill-sh), inset 0 0 0 calc(var(--hover-edge, 1px) - 1px) var(--pc-line); }
+/* A sphere ring's preview (sphereStage, as app.rs draws the ball): the ghosts are dashed discs on the empty slots; a pill is
+   a disc, its glass (.dk, the pill's own look) laid on the ball by script's affine and its icon upright on it. The button is
+   only the box the hover's grow and the drag are about, so it has no glass of its own and only the ellipse takes the pointer.
+   The hovered disc is 14 % bigger with the hot tint, its icon 1.35 x (1.35 / 1.14 of the grown disc), the selected one's
+   edge is brighter. */
+.ring-stage .ghost { position: absolute; z-index: 1; box-sizing: border-box; border-radius: 50%; border: 1px dashed var(--ghost-line); background: var(--s0); pointer-events: none; }
+.rpill.disc, .rpill.disc:hover, .rpill.disc.sel { padding: 0; gap: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+.ring-stage .rpill.disc::after { content: none; }
+.ring-stage.bare .rpill.only:not(:hover):not(.hot):not(.sel)::after { background: none; }
+.rpill.disc .dk { position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; pointer-events: auto; cursor: grab;
+  border: 1px solid var(--pill-edge); background: var(--pill-bg); -webkit-backdrop-filter: var(--pill-filter); backdrop-filter: var(--pill-filter);
+  box-shadow: var(--pill-sh);
+  transition: background var(--d-out) var(--ease-out), border-color var(--d-out) var(--ease-out); }
+.rpill.disc > svg, .rpill.disc > img { position: relative; opacity: var(--io, 1); pointer-events: none; transition: scale var(--d-spring) var(--spring); }
+.rpill.disc:hover, .rpill.disc:focus-visible { scale: 1.14; z-index: 150; }
+.rpill.disc:hover > svg, .rpill.disc:hover > img, .rpill.disc:focus-visible > svg, .rpill.disc:focus-visible > img { scale: 1.184; }
+.rpill.disc:active { scale: 1.08; }
+.rpill.disc:hover .dk, .rpill.disc:focus-visible .dk { background: linear-gradient(var(--pc-tint), var(--pc-tint)), var(--pill-bg); border-color: var(--pc-line); }
+.rpill.disc:hover svg.lic, .rpill.disc:hover svg.logo path { color: var(--hot); fill: var(--hot); }
+.rpill.disc.sel .dk { border-color: var(--teal-rim); }
+.rpill.disc:focus-visible { outline: none; }
+.rpill.disc:focus-visible .dk { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the name under the ball while a disc is hovered or focused: the hot pill's glass, flat */
+.sph-cap { position: absolute; left: 50%; z-index: 200; height: 40px; max-width: 90%; display: flex; align-items: center; gap: 8px; padding: 0 16px; box-sizing: border-box;
+  border: 1px solid var(--pc-line); border-radius: 999px; background: linear-gradient(var(--pc-tint), var(--pc-tint)), var(--pill-bg, var(--pill-tint));
+  -webkit-backdrop-filter: var(--pill-filter); backdrop-filter: var(--pill-filter); color: var(--hot); font-size: 13px; font-weight: 600;
+  opacity: 0; transform: translateX(-50%); pointer-events: none; transition: opacity 120ms var(--ease-out); }
+.sph-cap.show { opacity: 1; }
+.sph-cap .rl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; padding-bottom: 2px; }
+.sph-cap svg.lic { flex: none; color: var(--hot); }
+.sph-cap svg.logo path { fill: var(--hot); }
+/* A hovered round pill's name beside it (look.hoverName, pills.js nameTag, app.rs name_tag): a small tag in the ring's
+   pill glass, only fading (120 ms, the same under reduced motion) */
+.name-tag { position: absolute; z-index: 200; height: 28px; max-width: 240px; padding: 0 12px; box-sizing: border-box;
+  border: 1px solid var(--pill-edge); border-radius: var(--rf); background: var(--pill-bg, var(--pill-tint)); box-shadow: var(--pill-sh);
+  -webkit-backdrop-filter: var(--pill-filter); backdrop-filter: var(--pill-filter); color: var(--t1); font-size: 13px; font-weight: 600;
+  line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease-out); }
+.name-tag.show { opacity: 1; }
+
+
+.pill-panel:empty { display: none; }
+.pill-panel { position: sticky; top: 8px; }
+.pp-name { flex: 1; min-width: 0; font-weight: 600; }
+.pill-panel .steps { margin: 0; }
+.pp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pp-l { color: var(--t2); font-size: 13px; }
+.pp-row .dd.inline { width: auto; min-width: 120px; }
+.cc .dd.inline { min-width: 0; }   /* (Where, Under: as wide as their words, two to a line) */
+.jv-outs { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px; }
+.jv-outs .field, .step-body .jv-outs .field:last-child { margin-bottom: 0; min-width: 0; }   /* a last field's margin would stretch the others */
+.jv-outs .dd { width: 100%; min-width: 0; }
+
+/* Build with agent: the bar under the ring, its status line and the preview */
+.agent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 2px 6px 0; }   /* the bar fits the width it's given (the input would hold it at ~276 px) */
+.ag-bar {   /* a compact prompt bar, centred: 520 x 44, the chat bubble's --accent-soft over the opaque --bar-base, a white 10 % rim */
+  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 520px; margin-inline: auto; height: 44px; padding: 0 6px 0 16px;
+  border: 0; border-radius: var(--r4); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar-base); box-shadow: inset 0 0 0 .5px var(--rim);
+  transition: box-shadow var(--d-in) var(--ease-out);
+}
+.ag-bar:focus-within { box-shadow: inset 0 0 0 1px var(--line-hi); }
+/* building: a soft --t2 glow travels the bar's 1 px edge at a constant speed (P3: transform only); brighter than the focus
+   rim (--line-hi) the bar keeps meanwhile. ::before is the glow, its centre on the bar's corner and moved by the bar's own
+   size (cq units); ::after covers all but the edge in the bar's own surface (the join's is the same) */
+.ag-bar.busy { position: relative; isolation: isolate; overflow: hidden; container-type: size; }
+.ag-bar.busy::before { content: ""; position: absolute; left: -48px; top: -48px; width: 96px; height: 96px; z-index: -2; pointer-events: none;
+  background: radial-gradient(closest-side, var(--t2), transparent); animation: agEdge 2.8s linear infinite; }
+.ag-bar.busy::after { content: ""; position: absolute; inset: 1px; z-index: -1; pointer-events: none; border-radius: calc(var(--r4) - 1px);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar-base); }
+/* the edges' share of the loop, for 520 x 44: top and bottom 46 % each, the sides 4 %. cqw is the content box: + the
+   bar's 16 + 6 px side padding */
+@keyframes agEdge {
+  0%, 100% { transform: translate(0, 0); }
+  46% { transform: translate(calc(100cqw + var(--edge-x, 22px)), 0); }
+  50% { transform: translate(calc(100cqw + var(--edge-x, 22px)), calc(100cqh + var(--edge-y, 0px))); }
+  96% { transform: translate(0, calc(100cqh + var(--edge-y, 0px))); }
+}
+.ag-in { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; outline: none; color: var(--t1); }
+.ag-go { height: 32px; min-width: 72px; }   /* holds "Cancel" (71.25 px), so the spot and the bar's input don't move between Build, spinner and Cancel */
+/* who builds, Build's height; in a narrow bar its name ends in an ellipsis before the text gets too little room */
+.ag-bar .ag-by { flex: 0 1 auto; width: 160px; min-width: 54px; height: 32px; }
+.ag-bar:has(.ag-by) .ag-in { min-width: 96px; }
+.ag-by:disabled { opacity: .4; cursor: default; }
+/* building: the shared spinner that stays clickable; hover once the pointer has moved (.armed: not the mouse that clicked
+   Build), keyboard focus and reduced motion (no loop) show its word */
+.btn.ag-go.busy { pointer-events: auto; }
+.btn.ag-go.busy.armed:hover, .btn.ag-go.busy:focus-visible, html.calm .btn.ag-go.busy { color: var(--t1) !important; }
+.btn.ag-go.busy.armed:hover::after, .btn.ag-go.busy:focus-visible::after, html.calm .btn.ag-go.busy::after { content: none; }
+.ag-in::placeholder { color: var(--t3); }
+.ag-err, .ag-q { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13px; color: var(--t2); }
+.ag-err { color: var(--danger); }
+.ag-q { color: var(--t1); }
+.ag-q .i, .ag-err .i { flex: none; margin-top: 2px; }
+.ag-in:read-only { cursor: default; }
+.ag-err, .ag-q { align-items: flex-start; flex-wrap: wrap; row-gap: 6px; }
+.ag-err .btn { margin-left: auto; flex: none; }
+.ag-q-t { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.ag-q-act { display: flex; gap: 8px; margin-left: auto; flex: none; }
+/* the draft's Discard and Apply: a row under the bar, on the bar's own surface with a hairline between (one box, not two) */
+.ag-join { border-radius: var(--r4); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar-base); box-shadow: inset 0 0 0 .5px var(--rim); transition: box-shadow var(--d-in) var(--ease-out); }
+.ag-join:focus-within { box-shadow: inset 0 0 0 1px var(--line-hi); }
+.ag-join > .ag-bar, .ag-join > .ag-bar:focus-within { background: none; box-shadow: none; }
+.ag-draft { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: var(--row); padding: 0 6px; border-top: 1px solid var(--hair); }
+/* Lines to check: plain ones quiet; a high risk has the warning sign and stronger text, never a fill behind it */
+.warn-list { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; color: var(--t2); overflow-wrap: anywhere; }
+.warn-list li { position: relative; padding: 5px 0 5px 23px; }
+.warn-list:not(:has(.hi)) li { padding-left: 0; }
+.warn-list li.hi { color: var(--t1); font-weight: 600; }
+.warn-list li.hi > .i { position: absolute; left: 0; top: 6px; color: var(--warn); }
+.ag-err-m { display: grid; gap: 2px; min-width: 0; flex: 1 1 14em; }
+.ag-err-d { color: var(--t2); font-size: 12px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* Models: providers, API keys and built-in models are lists on the canvas (.lg rows); the picked provider's key and models are in the inspector */
+.prow-st { display: inline-flex; align-items: center; gap: 8px; color: var(--t2); font-size: 12px; }   /* a row's meta */
+.sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; position: relative; }
+/* a download that just finished: its dot springs in and sends out one ring */
+.sdot.pop { animation: dotPop var(--d-spring) var(--spring) 60ms both; }
+.sdot.pop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid currentColor; color: var(--ok); animation: ripple 700ms var(--ease-out) 120ms both; }
+@keyframes dotPop { from { transform: scale(0); } }
+@keyframes ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(3.2); opacity: 0; } }
+.sdot.ok { background: var(--ok); }
+.sdot.warn { background: var(--warn); }
+.sdot.bad { background: var(--danger); }
+.sdot.off { background: var(--t3); }
+.lrow .m-id { color: var(--t3); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+.lrow.brow { flex-wrap: wrap; padding-block: 7px; }   /* (44 px on one line; a narrow window wraps .r under the name with room) */
+.brow .help.at-label { margin-right: 0; }   /* its badge stays beside the name: .r takes the push */
+/* Voice input's row picks it (its options are in the inspector), as a provider's; its own controls only act */
+.lrow.voice-row { cursor: pointer; }
+.lrow.voice-row:not(.sel):hover:not(:has(button:hover, a:hover, .help:hover)) { background-color: var(--hover); }
+.voice-row .b-open { margin-right: -6px; color: var(--t2); }
+.b-list:has(.voice-row) > .lrow:not(.voice-row) > .r { padding-right: 28px; }   /* (its open button's room: every row's controls end on one edge) */
+.more-provs > .lrow:first-child { background-image: linear-gradient(var(--hair), var(--hair)); }   /* the hairline from x 12 under More providers */
+/* the chevron of More providers turns as they open */
+.more-b .r .i svg { transition: transform var(--d-in) var(--ease-out); }
+.more-b[aria-expanded="true"] .r .i svg { transform: rotate(90deg); }
+/* the picked provider's models in the inspector, a saved key's host: a long id ends in an ellipsis */
+.prov-models .r { flex: none; max-width: 55%; }
+:is(.prov-models .lrow, .key-row) .m-id { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keys-list > .lrow:not(.key-row) { justify-content: center; color: var(--t3); }   /* No keys yet: an empty list's line */
+.grp.models-sec > .btn { align-self: flex-start; }   /* Add model at the left, as Add key under its list */
+/* Built-in models: size and licence in --t3, a thin --accent-text runner for a download */
+.b-note { padding: 12px 14px; margin: 0; }
+.b-meta { color: var(--t3); font-size: 12px; white-space: nowrap; }
+.b-lic { color: var(--t3); text-decoration: none; }
+.b-lic:hover { color: var(--t1); text-decoration: underline; }
+.b-rec { color: var(--accent-text); background: var(--accent-soft); }
+/* its badges after the name: whole badges that fit, the rest drop to a hidden second line (a lone first one ends in
+   an ellipsis); basis 0, so they never push .r down */
+.b-tags { flex: 1 1 0; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; gap: 0 6px; overflow: hidden; }
+.b-tags .badge { display: block; min-width: 0; line-height: 20px; overflow: hidden; text-overflow: ellipsis; }   /* block: an ellipsis needs a text box */
+.lrow .progress { width: 120px; flex: none; }
+.b-pct { min-width: 64px; color: var(--t2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.b-notices { max-height: 50vh; overflow: auto; margin: 0; padding: 12px; border-radius: var(--r4); background: var(--s1); color: var(--t2); font: 12px/1.5 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; }
+
+@media (max-width: 900px) {
+  .pill-panel { position: static; }
+}
+@media (max-width: 760px) {
+  .jv-outs { grid-template-columns: minmax(0, 1fr); }
+}
+.jv-outs .dd { padding: 6px 6px 6px 10px; gap: 4px; }
+
+/* Pill hotkey, "If text…" step, Start with Windows + settings file */
+.pp-hk { display: flex; min-width: 0; }
+.if-outs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; margin-bottom: 12px; }
+.step-body .if-outs .field:last-child { margin-bottom: 0; }
+.if-val:not(:empty) { margin-bottom: 12px; }
+.if-n { display: flex; align-items: center; gap: 8px; }
+.if-n .input { max-width: 110px; }
+.if-n > .dd.apps-b { flex: 1; min-width: 0; }   /* (App in front's apps: the row's width, as the words or sites field) */
+/* a percent: the field grows with its number, the sign right after it inside ("90%") */
+.if-pct { position: relative; display: inline-flex; }
+.if-pct .input { field-sizing: content; min-width: 48px; padding-right: 21px; }
+.if-pct-s { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--t2); pointer-events: none; }
+.step-sum code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+.io-row .sw-sub { display: block; font-weight: 500; color: var(--t2); font-size: 12px; }
+.r-v { margin-left: auto; color: var(--t3); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Settings → File search: one list group of 44 px rows, 0 12, a hairline from x 12: the On/Off switch first, then how
+   far it is (a status dot or the shared .progress under the line, its pause), Search by meaning, Find files pill, Index;
+   Index images (.fs-images) under the switch, its download state on its line and its button before the switch; Preview (.fs-preview) after it.
+   Folders (list rows, Add folder… under them) and Skip (a chip field) are sections under it. An error is danger ink 13.5 / 500 */
+.fs-list > .switch-row, .fs-body > *, .fs-list > .fs-battery { min-height: var(--row); padding: 0 12px; }
+.fs-body > *, .fs-list > .fs-images, .fs-list > .fs-preview, .fs-list > .fs-battery { border-top: 0; background: linear-gradient(var(--hair), var(--hair)) no-repeat 12px 0 / calc(100% - 12px) 1px; }
+.fs-img-act { display: flex; align-items: center; gap: 8px; }
+.fs-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 12px; }
+.fs-line { flex: 1; min-width: 0; font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.fs-line.bad { color: var(--danger); font-weight: 500; }
+.fs-status .progress { flex: 1 1 100%; }
+.fs-roots .lrow > .icon-btn { margin-left: auto; flex: none; }   /* in the row's flow: nothing to overlap (N66) */
+
+/* Pill colors: the pill panel's Color row */
+.pc-in { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.pc-in::-webkit-color-swatch-wrapper { padding: 0; }
+.pc-in::-webkit-color-swatch { border: 1px solid var(--line-hi); border-radius: 50%; }
+.pc-in:focus-visible { outline-offset: 2px; }
+.pc-dot { width: 20px; height: 20px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px var(--line-hi); }
+.pc-custom { position: relative; padding: 0 5px; cursor: pointer; }
+.pc-wheel { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#e8655f, #f7b955, #9bd8a9, #4285f4, #b48cf2, #e8655f); }
+.pc-custom.on .pc-wheel, .pc-custom:not(.on) .pc-in { opacity: 0; }
+.pc-custom:has(.pc-in:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* The right pane's Add pill tab: the tabs (or a back button and a title), a
+   search, Basics and Ready-made as two columns of cards, Paste and Blank quiet at the foot */
+.insp.shelf { gap: 12px; }
+.pane-head { display: flex; align-items: center; gap: 6px; flex: none; min-height: var(--ctl); }
+.pane-head .pane-back { margin-left: -6px; }   /* its chevron, not its hover square, lines up with the pane's text */
+.pane-head h2 { flex: 1; min-width: 0; font: 600 18px/1.2 var(--font-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-head .grow { flex: 1; }
+/* Search: 36 px, --s1, a white 10 % rim, a 15 px --t3 glyph; inside a popup it is the list's 40 px header */
+.search { position: relative; flex: none; display: flex; align-items: center; height: 36px; padding: 0; border-radius: var(--r3);
+  background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--rim); box-shadow: var(--rim-sh); color: var(--t3); cursor: text; transition: box-shadow var(--d-in) var(--ease-out); }
+.search:focus-within { --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.search > .i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; }
+.search > input { flex: 1; min-width: 0; height: 100%; padding: 0 12px 0 36px; border: 0; outline: 0; background: none; color: var(--t1); font-weight: 500; }
+.search > input::placeholder { color: var(--t3); }
+.search > input::-webkit-search-cancel-button { display: none; }
+.popup .search, .popup .search:focus-within, .popup .search:hover { height: 40px; border-radius: 0; background: none; --rim-sh: inset 0 -1px 0 var(--hair); box-shadow: var(--rim-sh); }
+.sh-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scroll-padding-top: 4px; }
+.sh-list .gh { margin-top: 20px; }
+.sh-list .gh:first-child { margin-top: 0; }
+.sh-list h3 { margin: 0; font: inherit; }
+.sh-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sh-grid > li { display: flex; min-width: 0; }
+.sh-none { padding: 12px 4px; color: var(--t3); text-align: center; }
+.scard { position: relative; flex: 1; display: flex; min-width: 0; transition: scale var(--d-press) var(--ease-out); }
+.scard:has(.sc-main:active) { scale: .97; }
+.sc-main { flex: 1; min-width: 0; display: flex; align-items: center; color: inherit; cursor: grab; }
+.sc-main:active { cursor: grabbing; }
+/* A shelf card (and Add an action's) is a picker tile: 38 px, --s1 with a --hair rim, a 15 px t2 icon centred on the
+   label's capitals: the label trimmed to cap height, and its margin box ends at the baseline (-.31em, Geist's descent and
+   half-leading) while its box keeps the descenders, clipped there (a trim-end would pull a clamped third line up into view).
+   A long label wraps to a second line (the tile grows, its row with it), then ends in an ellipsis */
+.sh-grid .sc-main { gap: 8px; min-height: 38px; padding: 7px 10px; border: 0; border-radius: var(--r3); background: var(--s1);
+  --rim-sh: inset 0 0 0 .5px var(--hair); box-shadow: var(--rim-sh); color: var(--t1); font-size: 13.5px; font-weight: 600; text-align: left;
+  transition: box-shadow var(--d-out) var(--ease-out); }
+.sh-grid .sc-main:hover { transition-duration: var(--d-in); }
+.sh-grid .sc-main > svg { width: 15px; height: 15px; flex: none; }
+.sh-grid .sc-main svg.lic { color: var(--t2); transition: color var(--d-out) var(--ease-out); }
+.sh-grid .sc-main:hover svg.lic { color: var(--t1); transition-duration: var(--d-in); }
+.sh-grid .sc-l { text-box: trim-start cap alphabetic; margin-bottom: -.31em; overflow: visible; clip-path: inset(-4px -4px 0);
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.sh-foot { flex: none; display: flex; gap: 8px; margin: 0 -20px -18px; padding: 12px 20px; border-top: 1px solid var(--line-soft); }
+.sh-foot button { flex: 1; }
+.paste-in { font: 12.5px/1.45 "Cascadia Mono", Consolas, monospace; resize: vertical; }
+
+/* The pill editor: the top row (back, name), the flow on a dotted canvas
+   with the builder bar floating at its foot, the inspector on the right */
+.pill-panel.editor { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* Back: a filled icon button before the title, the only extra in a page header (its aria-label names the ring it returns to) */
+.ed-back { color: var(--t1); }
+.ed-name { font: 600 18px/1.2 var(--font-d); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The pill pane's own actions, under its rows */
+.ed-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The canvas: its own container on the window, dotted, scrolling both ways inside the radius once nested lanes are wider than
+   it; the flow centred in it */
+.ed-main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.ed-canvas { position: absolute; inset: 0; overflow: auto; container-type: inline-size; background-image: radial-gradient(var(--dots) 1px, transparent 1.2px); background-size: 24px 24px; }
+.ed-steps { width: max-content; min-width: 100%; display: flex; flex-direction: column; align-items: center; padding: 36px 28px 60px; }
+
+/* Cards: one per step, 380 x 56, --s1 with a --hair rim; the picked one --sel with a --line-hi rim; the shared
+   hover rule lays --hover over it; how the last run went on the right */
+.pill-panel.editor .steps { display: flex; flex-direction: column; align-items: center; gap: 0; width: 100%; }
+.pill-panel.editor .step { display: flex; flex-direction: column; align-items: center; width: 100%; border: 0; border-radius: 0; background: none; }
+.pill-panel.editor .step-head {
+  position: relative; display: flex; align-items: center; max-width: 100%; width: var(--card-w, 380px); min-height: 56px; padding: 0;
+  border: 0; border-radius: var(--r4); background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--hair);
+  transition: background-color var(--d-out) var(--ease-out), box-shadow var(--d-out) var(--ease-out), opacity 240ms var(--ease-out);
+}
+/* (on its own, below the hover rule's weight, so the hover can lay --hover over the rim) */
+:where(.pill-panel.editor) .step-head { box-shadow: var(--rim-sh); }
+.pill-panel.editor .step-head:hover { transition-duration: var(--d-in); }
+/* a step just dropped somewhere new flashes the selection's fill and rim */
+.pill-panel.editor .step-head.flash { animation: flash 700ms cubic-bezier(.25, .1, .25, 1); }
+@keyframes flash { from { background-color: var(--sel); box-shadow: inset 0 0 0 1px var(--line-hi); } }
+/* the summary row is a sentence ("Picked from [ring] or with [keys]"), in the place of the Rings page's trigger row, one
+   line when it fits, else a taller row */
+.flow-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding: 8px 14px 8px 16px;
+  transition: background-color var(--d-out) var(--ease-out), box-shadow var(--d-out) var(--ease-out), opacity 240ms var(--ease-out); }
+/* the pill itself under it: 40 high, its model colour at 20 % with a 55 % rim, text t1, its icon 16 in the model
+   colour (a logo keeps its own); picked (.hot, .sel): the rim in the full colour */
+.rpill.ed-pill { position: relative; flex: none; width: auto; height: 40px; max-width: 100%; padding: 0 22px 0 18px; gap: 8px; cursor: pointer; touch-action: auto;
+  border: 0; background: color-mix(in srgb, var(--pc) 20%, transparent); --rim-sh: inset 0 0 0 1px color-mix(in srgb, var(--pc) 55%, transparent); box-shadow: var(--rim-sh);
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--t1); color-scheme: inherit; }   /* (the editor's chip, not a preview: the page's colours) */
+.rpill.ed-pill:hover, .rpill.ed-pill.hot { background: color-mix(in srgb, var(--pc) 20%, transparent); color: var(--t1); }
+.rpill.ed-pill.sel { --rim-sh: inset 0 0 0 1px var(--pc); }
+.rpill.ed-pill svg.lic, .rpill.ed-pill.hot svg.lic { color: var(--ic, var(--pc)); }
+.rpill.ed-pill svg.logo path, .rpill.ed-pill.hot svg.logo path { fill: var(--ic, var(--pc)); }
+/* hovered, as a ring pill: its glyph in --hot */
+.rpill.ed-pill:hover svg.lic { color: var(--hot); }
+.rpill.ed-pill:hover svg.logo path { fill: var(--hot); }
+.rpill.ed-pill .rl { min-width: 0; }
+.rpill.ed-pill:not(:has(.rl)):not(.only) { padding: 0 20px; }   /* a pill with no name: its icon centred */
+.rpill.ed-pill.only { width: 40px; height: 40px; padding: 0; }
+.flow-start .sc { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.flow-start .sc .keys { gap: 8px; }
+/* a step that lacks something (the editor's problemsOf): the warning tone's rim at 45 %, as a field's (.input.warn); picked,
+   the selection's rim instead (the rule after this one) */
+.pill-panel.editor .step.fill > .step-head { --rim-sh: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+.pill-panel.editor .step[data-open="true"] > .step-head { background-color: var(--sel); --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.pill-panel.editor .step[data-run="skip"] > .step-head { opacity: .45; }
+/* the icon on a 30 px tile, the name left, its setting right, then how the last run went */
+.pill-panel.editor .ed-steps .step-main { align-self: stretch; gap: 12px; padding: 0 16px; border-radius: var(--r4); }
+.pill-panel.editor .ed-steps .step-ico { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: var(--r2); background: var(--s3); color: var(--t2); }
+/* one line: "Chat panel ····· Close", the setting in t2 at the right; a long one ends in … (the setting first) */
+.pill-panel.editor .ed-steps .step-sum { flex: 1 1 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pill-panel.editor .ed-steps .step-line { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.pill-panel.editor .ed-steps .step-name { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; color: var(--t1); }
+.pill-panel.editor .ed-steps .step-dot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the meta's own column says it */
+.pill-panel.editor .ed-steps .step-set { flex: 0 10 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+/* what the step lacks: only a warning glyph at the right, its problems the tooltip (the pane lists them) */
+.pill-panel.editor .ed-steps .step-sum > .step-warn { flex: none; display: grid; place-items: center; color: var(--warn); }
+.step-sum .step-set { color: var(--t2); font-weight: 600; }
+.pill-panel.editor .ed-steps .step-sum .step-set { font-weight: 500; }
+.pill-panel.editor .ed-steps .step-set em { color: inherit; }   /* the model's name is meta like any setting */
+.step-set .ai-pn .i { vertical-align: -2px; margin-right: 4px; }   /* Ask AI in the chat panel: "Haiku · ▯ Chat panel" */
+.st-run { flex: none; display: flex; align-items: center; gap: 4px; max-width: 156px; font-size: 12px; color: var(--t3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pill-panel.editor .ed-steps .st-run { flex: none; min-width: max-content; justify-content: flex-end; }
+.pill-panel.editor .ed-steps .st-run:empty { display: none; }
+.st-run span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step[data-run="ok"] > .step-head .st-run { color: var(--ok); }
+.step[data-run="bad"] > .step-head .st-run { color: var(--danger); }
+.step[data-run="skip"] > .step-head .st-run { font-weight: 500; }
+/* changed since the last run: its status and Last run lines are from before */
+.step.stale > .step-head .st-run, .try-trace.old { opacity: .6; }
+/* grip, Run and remove show on hover, outside the card's text; Run sits over remove (lanes leave no room beside it) and
+   shows on focus anywhere in the card, and while its popover is open */
+.pill-panel.editor .step-head .grip, .pill-panel.editor .step-head .icon-btn.danger, .pill-panel.editor .step-head .st-go { position: absolute; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity var(--dur) var(--ease); }
+.pill-panel.editor .step-head .grip { left: -32px; }
+.pill-panel.editor .step-head .icon-btn.danger, .pill-panel.editor .step-head .st-go { right: -32px; }
+.pill-panel.editor .step-head .st-go { transform: translateY(-100%); }
+.pill-panel.editor .step-head .st-go + .icon-btn.danger { transform: none; }
+.pill-panel.editor .step-head .st-go[disabled] { pointer-events: none; }
+.pill-panel.editor .step-head .st-go[disabled] > svg { opacity: .4; }
+/* a lane card's Run and delete hang over the lane beside it: the card under the pointer or focus paints above that lane */
+.pill-panel.editor .step-head:hover, .pill-panel.editor .step-head:focus-within { z-index: 2; }
+.pill-panel.editor .step-head:hover .grip, .pill-panel.editor .step-head:hover .icon-btn.danger, .pill-panel.editor .step-head .grip:focus-visible, .pill-panel.editor .step-head .icon-btn.danger:focus-visible,
+.pill-panel.editor .step-head:hover .st-go,.pill-panel.editor .step-head:focus-within .st-go { opacity: 1; }
+/* Where a dragged step lands: a 2 px t1 line with a ring at its start, in the middle of the gap */
+.pill-panel.editor .step.drop-before > .step-head::after, .pill-panel.editor .step.drop-after > .step-head::after {
+  content: ""; position: absolute; left: 8px; right: 0; height: 2px; border-radius: 2px; background: var(--t1); pointer-events: none; animation: fadeBg 120ms var(--ease-out); }
+.pill-panel.editor .step.drop-before > .step-head::before, .pill-panel.editor .step.drop-after > .step-head::before {
+  content: ""; position: absolute; left: 0; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--t1); background: var(--pop);
+  box-sizing: border-box; pointer-events: none; animation: fadeBg 120ms var(--ease-out); }
+.pill-panel.editor .step.drop-before > .step-head::after { top: -21px; }
+.pill-panel.editor .step.drop-after > .step-head::after { bottom: -21px; }
+.pill-panel.editor .step.drop-before > .step-head::before { top: -24px; }
+.pill-panel.editor .step.drop-after > .step-head::before { bottom: -24px; }
+.pill-panel.editor .step.drop-before, .pill-panel.editor .step.drop-after { box-shadow: none; }
+.pill-panel.editor:has(.step.dragging) .gap-add { opacity: 0; }   /* the line has the gap to itself */
+
+/* The line between cards, with a + to put a step there */
+.flow-gap { position: relative; height: 44px; width: 100%; display: grid; place-items: center; }
+.flow-gap::before { content: ""; position: absolute; left: calc(50% - .5px); top: 0; bottom: 0; width: 1px; background: var(--line); }
+/* its + (an .icon-btn.round: .gap-add, .add-step at the flow's end, .lane-add at a lane's) is quiet until the gap is hovered */
+.gap-add { opacity: .7; }
+.flow-gap:hover .gap-add, .gap-add:focus-visible, .gap-add[aria-expanded="true"] { opacity: 1; }
+/* The step picker: the Add pill tab's cards (.sh-grid .scard), clicked, not dragged; any tile's IC glyph (a step, a library ring) */
+.step-pick .sc-main { cursor: pointer; }
+.sh-grid .sc-main .i { color: var(--t2); transition: color var(--d-out) var(--ease-out); }
+.sh-grid .sc-main:hover .i { color: var(--t1); transition-duration: var(--d-in); }
+.sh-grid .sc-main > .i { display: flex; flex: none; }
+.ed-steps > .flow-gap:last-child::before { bottom: 50%; }
+
+/* Data flow: what a step takes and gives. A data token (.token.dtok) has the kind's glyph, the data's
+   name and the step that made it; a warning one when nothing makes it or it's the wrong kind (text and glyph, not colour
+   alone). A button one picks its step. */
+.dtok { padding-left: 6px; }
+button.token:hover { transition-duration: var(--d-in); }
+.dtok .i { flex: none; color: var(--accent-text); }
+.dtok .n, .dtok .val { color: var(--t2); font-weight: 500; }
+.dtok .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dtok .n { flex: none; }
+.dtok .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--t3); margin-left: 4px; }
+.step-sum .dtok { height: 20px; vertical-align: -4px; }
+.dd.hi { --rim-sh: inset 0 0 0 .5px var(--line-hi); }
+.dd.warn { --rim-sh: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+.dd.warn .dd-label, .dd.warn .i { color: var(--warn); }
+/* a picture of the screen: the screenshot's thumbnail, the box Jev found drawn over it */
+.dthumb { --ar: 1.7778; position: relative; flex: none; display: block; width: min(64px, calc(36px * var(--ar))); aspect-ratio: var(--ar); overflow: hidden; border-radius: var(--r2); background: var(--s2); box-shadow: 0 0 0 .5px var(--hair); }
+.dthumb img { display: block; width: 100%; height: 100%; object-fit: fill; }
+.dthumb.big { width: min(100%, calc(260px * var(--ar))); border-radius: var(--r2); }
+.dbox { position: absolute; box-sizing: border-box; min-width: 4px; min-height: 4px; border: 1px solid var(--box-red); border-radius: 2px; box-shadow: 0 0 0 1px var(--box-halo); }
+.dthumb.big .dbox { border-width: 2px; }
+/* Click's close-up: the picture placed by its cut (inline), the point it clicks as a dot */
+.dthumb.zoom img { position: absolute; max-width: none; }
+.dpt { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: var(--rf); background: var(--box-red); box-shadow: 0 0 0 2px var(--box-halo-hi); }
+.df-zoom:empty { display: none; }
+.df-zoom { padding: 8px 0 4px; border-top: 1px solid var(--line-soft); }
+/* The chip on the line under a step that gives something (the line grows to hold it): 26 px, a --chip pill with a --line
+   rim, 12 / 600 t2; the shared hover rule (button.token) lays --hover over it; lit (.hi) it is --sel with a --line-hi rim */
+.flow-gap.has-out { height: 80px; place-items: center; padding-top: 35px; }   /* the + centred under the chips (9 + 26 px) */
+.flow-gap .outs { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); display: flex; max-width: 100%; z-index: 2; }
+.o-chip { height: 26px; padding: 0 10px; gap: 6px; vertical-align: baseline; max-width: 100%; border-radius: var(--rf);
+  background: var(--chip); --rim-sh: inset 0 0 0 .5px var(--line); color: var(--t2); font-size: 12px; font-weight: 600; }
+.o-chip .i { color: var(--t2); }
+.o-chip.hi { background: var(--sel); --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.o-chip .val { max-width: 190px; }
+.o-chip .dthumb { width: min(36px, calc(20px * var(--ar))); }
+.o-chip .dthumb { border-radius: var(--r1); }
+.o-chip .dbox { border-radius: 1px; box-shadow: none; }
+.ed-steps > .flow-gap.has-out:last-child::before { bottom: 22.5px; }
+.pill-panel.editor:has(.step.dragging) .outs { opacity: 0; }   /* the drop line has the gap to itself */
+/* hovering a token or chip: its step (src, the selection's look) and the steps that take it (use, --accent-soft) stay, the rest steps back */
+.pill-panel.editor.hl .step:not(.src):not(.use) > .step-head, .pill-panel.editor.hl .flow-start:not(.src):not(.use) { opacity: .5; }
+.pill-panel.editor .step.src > .step-head, .pill-panel.editor .flow-start.src { background-color: var(--sel); --rim-sh: inset 0 0 0 1px var(--line-hi); }
+.pill-panel.editor .step.use > .step-head, .pill-panel.editor .flow-start.use { background-color: var(--accent-soft); --rim-sh: inset 0 0 0 .5px var(--line); }
+/* Takes and Gives in the inspector: a row for each, the value it got in the last run under it */
+.df:empty { display: none; }
+.df:not(:empty) { padding-bottom: 20px; }
+.df-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px; min-height: var(--row); padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.insp .df-rows > .df-row { padding-block: 6px; }
+.ins-rh + .df-row { border-top: 0; }
+.df-l { font-size: 13px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
+.df-row > .dd { width: 212px; }
+.df-row > .dtok { justify-self: end; min-width: 0; margin: 0; }
+.insp .step-body > .df:last-child { padding-bottom: 0; }
+.df-gives .df-row > .dtok { justify-self: start; }
+.df-pic { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; color: var(--t2); }
+.df-pic.big { display: block; }
+.dpvw.empty { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r2); background: var(--s0); box-shadow: inset 0 0 0 .5px var(--hair); color: var(--t3); }
+.insp .step-body > .field:has(> .jv-mode) + .df { margin-top: 12px; }
+.df[hidden] { display: none; }
+/* Takes' bottom space parts it from the settings under it (no hairline); Gives, last, gets the same space above it unless
+   it comes right under Takes */
+.insp .step-body > .df:not(.df-gives):not([hidden]) + * { border-top: 0; padding-top: 0; }
+.insp .step-body > .df-gives { padding-top: 20px; }
+.insp .step-body > .df:not(.df-gives):not([hidden]) + .df-gives, .insp .step-body > .df:not(.df-gives):not([hidden]) + [hidden] + .df-gives,
+.insp .step-body > .df[hidden]:first-child + .df-gives { padding-top: 0; }
+/* Takes with nothing shown under it ends the body: Last run's gap is the space */
+.insp .step-body > .df:not(.df-gives):has(+ .df-gives[hidden], + [hidden] + .df-gives[hidden]) { padding-bottom: 0; }
+/* Takes: what it lacks that no field is about (a warn mark after its heading, a fix button under it), its own rows, then
+   its input fields; a hairline between rows, none under the heading */
+.df-hd { display: grid; }
+.df-hd > .df-fix { margin: 0 0 8px; }
+.ins-rh > .help.warn { margin: 0 auto 0 -2px; }
+/* A step pane's warning (what it lacks, a pasted key, a name, too many choices): a warn mark right after its field's label,
+   centred on the label line and adding no height. A stacked field's first line is its label and marks; in a one-line row
+   the mark sits by the label and the control keeps the end. Its field's rim turns warn; a fix (.df-fix) goes under it */
+.step-body .field:has(> .help.warn) { grid-template-columns: auto auto 1fr; column-gap: 12px; }
+.step-body .field:has(> .help.warn) > * { grid-column: 1 / -1; }
+.step-body .field:has(> .help.warn) > :is(label, .help.warn) { grid-column: auto; }
+.step-body :is(.field, .in-row) > .help.warn { align-self: center; justify-self: start; margin: -4px auto -4px -6px; }
+.act-rec:has(> .help.warn) { display: flex; align-items: center; gap: 6px; }   /* Record's, after it */
+:is(.field, .in-row):has(> .df-fix) { flex-wrap: wrap; }
+:is(.field, .in-row) > .df-fix { flex: 1 0 100%; }
+:is(.in-row, .df-in > .field:has(> .dd, > input)) > .df-fix { margin: 0 0 12px; }
+.field:has(> .df-need:not([hidden])) :is(.tpl-edit, .input) { --rim-sh: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+.btn.more-b .more-w { display: none; color: var(--warn); }
+.btn.more-b.need .more-w { display: flex; }
+.df-rows:empty, .df-in:empty { display: none; }
+.df-in > .field { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.df-in > .field:has(> .dd, > input) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; min-height: var(--row); }
+.df-hd + .df-rows > :first-child, .df-hd + .df-rows:empty + .df-in > :first-child { border-top: 0; }
+.df-hd + .df-rows:empty + .df-in > .field:first-child { padding-top: 4px; }
+/* An input as a row: its label and unit, then the datum it takes (a chip: .dd.in-ref) or what you typed, the picker beside it */
+.in-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--row); border-top: 1px solid var(--line-soft); }
+.in-l { flex: none; display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 600; color: var(--t1); }
+.in-u { font-size: 12px; font-weight: 500; color: var(--t3); }
+.in-v { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
+.dd.in-ref { width: auto; height: 28px; padding: 0 6px 0 8px; gap: 6px; vertical-align: baseline; }
+.dd.in-ref .i { flex: none; color: var(--accent-text); }
+.dd.in-ref .dd-label { display: flex; gap: 4px; min-width: 0; }
+.dd.in-ref .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dd.in-ref .n { flex: none; color: var(--t2); font-weight: 500; }
+.dd.in-ref .val { flex: 1 1 0; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); font-weight: 500; }
+.dd.in-ref:has(.val) .dd-label { flex: 0 1 auto; }   /* the value takes what the name leaves; a long name ellipsizes before the caret moves */
+.dd.in-ref.ph { background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--rim); padding-left: 12px; color: var(--t3); min-width: 120px; }
+.in-own-w { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 168px; }
+.in-own { flex: 1; min-width: 0; text-align: right; }
+.input.warn { --rim-sh: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent); }
+/* Gives: a row for each field, its last value at the right (before a run its kind, quiet) */
+.gv-row { display: flex; align-items: center; gap: 8px; min-height: var(--row); border-top: 1px solid var(--line-soft); font-size: 13px; cursor: default; }
+.ins-rh + .gv-row, .df-pic + .gv-row { border-top: 0; }
+.gv-row .i { flex: none; color: var(--t3); }
+.gv-l { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); }   /* (one line: a long value ends in …, not the name wrapping) */
+.gv-v { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t1); font-weight: 600; max-width: 70%; }
+.gv-u, .gv-k { color: var(--t3); font-weight: 500; }
+.gv-row > .gv-k { margin-left: auto; }
+.df-gives .df-pic.big, .df-gives .dpvw.empty { margin: 4px 0 8px; }
+/* More options (moreOpts): a ghost button whose chevron turns over while the fields under it are open */
+.btn.more-b { align-self: flex-start; margin: 8px 0; }
+.btn.more-b .i { display: flex; transition: transform var(--d-flat) var(--spring-flat); }
+.btn.more-b[aria-expanded="true"] .i { transform: rotate(180deg); }
+.insp .step-body > [hidden] { display: none; }
+/* a list row's last Try it value (the data picker) */
+.opt .opt-val { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); font-size: 12px; }
+/* a step's pane says what it does under its name */
+.ins-head:has(.ins-desc) { flex: none; flex-direction: column; align-items: stretch; gap: 2px; }   /* never squeezed by a long pane */
+.ins-desc { margin: 0; font-size: 13px; color: var(--t2); }
+
+/* Lanes: a branching step's steps for each answer, side by side under its card in two equal columns, so the card's
+   line forks and the lanes meet again right under it (a nested branch widens both). The line drops from the card and
+   forks on 10 px corners to each lane's middle, through the lane's name (a pill on the wire, the drop target for its
+   end), to its cards; a lane that carries on (.lane-tail) runs down to the lanes' bottom and turns back to the middle,
+   where a dot joins them and the card's line goes on. A lane that ends (data-ends) stops at its last card. A flow wider
+   than the canvas scrolls sideways. A lane's side padding is the hang of Run and remove (32 px; the grip's 32 fits too),
+   so a hovered card's controls never meet the next lane's grip. */
+.pill-panel.editor .lanes { --pad: 38px; position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: max-content; padding: 14px 0 0; }
+.pill-panel.editor .lanes::before { content: ""; position: absolute; left: calc(50% - .5px); top: 0; height: 14px; width: 1px; background: var(--line); }
+.pill-panel.editor .lane { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 var(--pad); border: 0; }
+.pill-panel.editor .lane::before { content: ""; position: absolute; top: 0; height: 10px; border-top: 1px solid var(--line); }
+.pill-panel.editor .lane:first-child::before { left: calc(50% - .5px); right: 0; border-left: 1px solid var(--line); border-top-left-radius: 10px; }
+.pill-panel.editor .lane:last-child::before { left: 0; right: calc(50% - .5px); border-right: 1px solid var(--line); border-top-right-radius: 10px; }
+/* Opened centred, two lanes of 330 px cards and 16 px either side need a 768 px canvas. Under that, a flow with lanes
+   narrows every card with the canvas (the main column's stay 50 px wider), to 200 px; past that the canvas cuts them. */
+.pill-panel.editor .ed-steps:has(.lanes) { --lane-w: clamp(200px, 50cqi - 54px, 330px); --card-w: calc(var(--lane-w) + 50px); }
+.pill-panel.editor .lane > .lane-h { position: relative; margin-top: 16px; display: grid; place-items: center; }
+.pill-panel.editor .lane > .lane-h::before { content: ""; position: absolute; left: calc(50% - .5px); top: -16px; bottom: 0; width: 1px; background: var(--line); }
+.pill-panel.editor .lane > .lane-h .lane-l { position: relative; display: grid; place-items: center; height: 22px; padding: 0 10px; border-radius: var(--rf);
+  background: var(--chip); box-shadow: inset 0 0 0 .5px var(--line); color: var(--t1); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill-panel.editor .lane > .lane-h.over { background: none; }
+.pill-panel.editor .lane > .lane-h.over .lane-l { background: var(--sel); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.pill-panel.editor .lane > .lane-tail { flex: 1 0 auto; height: auto; min-height: 54px; padding-bottom: 10px; }
+.pill-panel.editor .lane > .lane-tail.has-out { min-height: 92px; place-items: center; padding-top: 35px; }
+.pill-panel.editor .lane > .lane-tail::before { bottom: 10px; }
+.pill-panel.editor .lane > .lane-tail::after { content: ""; position: absolute; bottom: 0; height: 10px; border-bottom: 1px solid var(--line); }
+.pill-panel.editor .lane:first-child > .lane-tail::after { left: calc(50% - .5px); right: calc(0px - var(--pad)); border-left: 1px solid var(--line); border-bottom-left-radius: 10px; }
+.pill-panel.editor .lane:last-child > .lane-tail::after { left: calc(0px - var(--pad)); right: calc(50% - .5px); border-right: 1px solid var(--line); border-bottom-right-radius: 10px; }
+.pill-panel.editor .step.no-join + .step > .flow-gap::before, .pill-panel.editor .steps:has(> .step.no-join:last-child) + .flow-gap::before { top: 50%; }
+.pill-panel.editor .lane-join { position: relative; z-index: 1; width: 9px; height: 0; margin: 0 auto; }
+.pill-panel.editor .lane-join::before { content: ""; position: absolute; left: 0; top: -5px; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%;
+  border: 1.5px solid var(--t3); background: var(--chip); }
+.pill-panel.editor .dial-h { min-height: 24px; padding: 0 8px; border-radius: 0; background: none; box-shadow: inset 0 -.5px 0 var(--hair); font-size: 12px; }
+.pill-panel.editor .dial-h .lane-l { font-weight: 600; color: var(--t2); }
+.pill-panel.editor .lane .step-head { width: var(--lane-w, 330px); }
+
+/* The inspector: the picked card's fields as rows (a text field stacks under its label), then its last run */
+.insp { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; border-left: 1px solid var(--line-soft); background: var(--insp-bg); }
+.ins-head { display: flex; align-items: center; gap: 8px; min-height: var(--ctl); }
+.ins-head b { display: block; font: 600 18px/1.2 var(--font-d); }
+.insp .step-body { padding: 0; display: flex; flex-direction: column; gap: 0; }
+.insp > .ins-head + .step-body { margin-top: -8px; }
+.insp .step-body > * { margin: 0; }
+.insp .step-body > .field { padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.insp .step-body > :first-child { border-top: 0; }
+.insp .step-body > .field:first-child { padding-top: 0; }
+.insp .step-body .field > label, .insp .step-body .switch-row .sw-text { font-size: 13px; font-weight: 600; color: var(--t1); }
+.insp .step-body > .switch-row { border-top: 1px solid var(--line-soft); }
+/* a field whose control is a dropdown, a switch, a button, the Colour control or a number is a row: the label left, the
+   control right */
+.insp .step-body .field:has(> .dd, > .switch, > .btn, > .chip, > .pc-seg, > input[type=number], > .num-f), .insp .jv-outs .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; min-height: var(--row); }
+.insp .step-body .field:has(> .dd) > .dd, .insp .jv-outs .field > .dd { width: 180px; flex: none; }
+.insp .step-body .field > .dd.sh-area { width: 212px; }   /* "Screen under the cursor" whole */
+.insp .jv-outs .field > .dd.in-ref { width: auto; max-width: 100%; min-width: 0; flex: 0 1 auto; }   /* the If's datum: its whole name where it fits */
+.insp .step-body .field > input[type=number] { width: 96px; flex: none; }
+.insp .step-body .field > .num-f { flex: 0 1 auto; min-width: 0; }   /* (numField: its number, unit and data button beside the label) */
+.insp .jv-outs { display: flex; flex-direction: column; align-items: stretch; gap: 0; }   /* rows the inspector's width, as the other fields */
+/* the Jev step's mode (Answer it | Check | Find on screen) is one full-width control; its label is for screen readers */
+.insp .step-body .field:has(> .jv-mode) > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.insp .step-body .field:has(> .jv-mode) { padding: 0 0 8px; }
+.insp .step-body .field:has(> .jv-mode) + .field { border-top: 0; }
+.jv-mode { display: flex; }
+.jv-mode .seg-b { flex: 1 1 0; }
+.insp .jv-outs .field + .field { border-top: 1px solid var(--line-soft); }
+/* an If with several conditions: a hairline between them, each source chip right beside its remove button; Add a condition
+   under the last */
+.if-cond + .if-cond { border-top: 1px solid var(--line-soft); }
+.insp .if-cond .jv-outs .field > .dd.in-ref { margin-left: auto; }
+.if-rm { flex: none; margin-left: -8px; }
+.if-addw { margin: 0 0 12px; }
+.ed-bar[hidden] { display: none; }
+/* Groups: a run of rows (.g-row: a control beside its label, an input's row, tagged by markRows since :has can't
+   nest; Takes' and Gives' rows) is one --s0 group, radius 12, a white 7 % rim, rows 44 with 0 12 padding and a hairline
+   from x 12 above all but the first. A text field, a heading, a picture or More options ends a run; the next starts a new
+   group 8 px under it. A hidden row in between doesn't split it. */
+:is(.pill-panel .insp :is(.step-body, .df-in) > .g-row:not([hidden]), .insp .df-gives > .gv-row, .insp .df-rows > .df-row) {
+  --g-t: 0 0 transparent; --g-b: 0 0 transparent;
+  padding-inline: 12px; border-top: 0; border-radius: 0;
+  background: linear-gradient(var(--hair), var(--hair)) no-repeat 12px 0 / calc(100% - 12px) 1px, var(--s0);
+  box-shadow: inset .5px 0 0 var(--grp-rim), inset -.5px 0 0 var(--grp-rim), var(--g-t), var(--g-b);
+}
+:is(.pill-panel .insp :is(.step-body, .df-in) > .g-row:not([hidden]):not(.g-row:not([hidden]) + *):not(.g-row:not([hidden]) + [hidden] + *),
+  .insp .df-gives > .gv-row:not(.gv-row + *), .insp .df-rows > .df-row:first-child) {
+  --g-t: inset 0 .5px 0 var(--grp-rim); background-image: none; border-top-left-radius: var(--r4); border-top-right-radius: var(--r4);
+}
+:is(.pill-panel .insp :is(.step-body, .df-in) > .g-row:not([hidden]):not(:has(+ .g-row:not([hidden]), + [hidden] + .g-row:not([hidden]))),
+  .insp .df-gives > .gv-row:not(:has(+ .gv-row)), .insp .df-rows > .df-row:last-child) {
+  --g-b: inset 0 -.5px 0 var(--grp-rim); border-bottom-left-radius: var(--r4); border-bottom-right-radius: var(--r4); margin-bottom: 8px;
+}
+/* a lit Gives row (lit) is --sel, over the group's fill (as heavy as the group rule, and after it) */
+.pill-panel .insp .df-gives > .gv-row.hi { background-color: var(--sel); }
+.insp .step-body > .field:has(> .switch-row) { padding-block: 0; }
+/* an If's conditions and outcomes (.jv-outs) are a group each */
+.insp .jv-outs:not(.jv-ans) { margin-bottom: 8px; border-radius: var(--r4); background: var(--s0); box-shadow: inset 0 0 0 .5px var(--grp-rim); }
+.insp .step-body .jv-outs:not(.jv-ans) > .field { padding: 0 12px; border-top: 0; background: linear-gradient(var(--hair), var(--hair)) no-repeat 12px 0 / calc(100% - 12px) 1px; }
+.insp .step-body .jv-outs:not(.jv-ans) > .field:first-child { background: none; }
+/* a stacked field after a group needs no hairline of its own */
+.insp :is(.step-body, .df-in) > .g-row:not([hidden]) + :is(.field, .in-row):not(.g-row),
+.insp :is(.step-body, .df-in) > .g-row:not([hidden]) + [hidden] + :is(.field, .in-row):not(.g-row) { border-top: 0; }
+.ins-run { display: grid; gap: 8px; }
+.ins-rh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--ctl); }
+.ins-rh .lbl { font: 600 14px/1.3 var(--font-d); color: var(--t1); }
+.ins-rh .hint { margin: 0; font-size: 12px; }
+.ins-result { display: grid; gap: 8px; margin: 0; }
+.ins-result .btn { justify-self: start; }
+
+/* The pill's own fields (in the inspector): the name, then plain rows split by hairlines */
+.ed-namef { margin: 0; display: grid; gap: 8px; }
+.ed-namef > label { font-weight: 600; color: var(--t1); font-size: 13px; }
+/* and the Models inspector's rows (.grp-rows): one inspector group */
+:is(.ed-rows, .grp-rows) { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: var(--r4); background: var(--s0); box-shadow: inset 0 0 0 .5px var(--grp-rim); }
+:is(.ed-rows, .grp-rows) > * { margin: 0; padding: 0 12px; min-height: var(--row); border-top: 0; background: linear-gradient(var(--hair), var(--hair)) no-repeat 12px 0 / calc(100% - 12px) 1px; }
+:is(.ed-rows, .grp-rows) > :first-child { background: none; }
+.grp-rows > .row.stack { padding: 12px; }
+.ed-rows > .pp-row > .pp-l, .ed-rows > .field > label { color: var(--t1); font-weight: 600; font-size: 13px; }
+.ed-rows .ic-pick { flex: none; margin-left: 0; height: var(--ctl); padding: 0 8px 0 4px; border: 0; background: var(--s3); border-radius: var(--r2); font-weight: 600; }   /* (the dropdowns' height and fill) */
+.ed-rows .ic-cur { width: 20px; height: 20px; border-radius: 0; background: none; }
+.ed-rows > .field { display: grid; align-content: center; gap: 8px; padding: 12px; }
+/* flagRow: switch rows (flag), a hairline above each */
+.flags { display: grid; }
+.flags > .switch-row { border-top: 1px solid var(--line-soft); }
+.ic-row { flex-wrap: wrap; row-gap: 10px; }
+.ic-pick { flex: 1; display: flex; align-items: center; gap: 8px; height: var(--ctl); margin-left: 12px; padding: 0 8px 0 4px; border: 1px solid var(--line); border-radius: var(--r2); background: var(--s1); color: var(--t1); text-align: left; text-transform: capitalize; }
+.ic-pick .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-pick .i { color: var(--t3); }
+.ic-cur { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: var(--r2); background: var(--s2); color: var(--t1); }
+.ic-none { color: var(--t3); }
+.only-row { width: 100%; }
+/* Show it when: its dropdowns on the label's line, as the rows under it; on a line of their own (at the right edge) only
+   when they don't fit beside it; a test's value under them, the row's width */
+.ed-rows > .field.show-if { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; padding-block: 7px; }
+.ed-rows > .field.show-if:has(> .si-val:not(:empty)) { padding-bottom: 12px; }
+.si-row { display: flex; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+.si-row .dd.inline { flex: 0 1 auto; min-width: 0; }
+.ed-rows .si-row .dd.inline { min-width: 120px; }   /* (Look, Where and Under's) */
+.si-val { flex: 1 0 100%; min-width: 0; }
+.si-val:empty { display: none; }
+
+
+/* Try it's lines and result, in the inspector's Last run */
+/* a line each: a status dot (ok, or danger for a failed one, whose text is danger ink too), its text t2, a time t3 at 12 */
+.try-trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; line-height: 20px; }
+.try-trace li { display: flex; align-items: flex-start; gap: 10px; color: var(--t2); }
+.tt-i.sdot { margin-top: 6px; }
+.try-trace li.bad { color: var(--danger); }
+.tt-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tt-ms { color: var(--t3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.try-out { padding: 10px 12px; border-radius: var(--r3); background: var(--s0); color: var(--t1); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+
+/* Icon picker: Auto, None and the logos; the library with search; your own icons */
+.ic-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ic-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ic-bar .search { flex: 1 1 160px; }
+.ic-color { display: flex; align-items: center; gap: 10px; }   /* the footer's Colour row (colorSeg) */
+.ic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 330px; overflow-y: auto; padding: 2px; }
+.ic-tile { position: relative; min-width: 52px; height: 52px; display: grid; place-items: center; padding: 0 8px; border: 0; border-radius: var(--r3); background: var(--s1); --rim-sh: inset 0 0 0 .5px var(--hair); box-shadow: var(--rim-sh); color: var(--t1); }
+.ic-tile.on { background: var(--sel); --rim-sh: inset 0 0 0 .5px var(--line-hi); }
+.ic-word { font-size: 12.5px; font-weight: 600; }
+.ic-up { gap: 2px; align-content: center; color: var(--t2); }
+.ic-up small { font-size: 10.5px; }
+.ic-del { position: absolute; right: 3px; top: 3px; display: none; }   /* an .icon-btn.round, on the hovered tile */
+.ic-tile:hover .ic-del { display: grid; }
+.ic-more { margin-top: 8px; }
+.ic-more:empty { display: none; }
+.modal:has(.ic-grid) { width: min(720px, calc(100vw - 32px)) !important; }
+
+@media (max-width: 1020px) {
+  .wb:not(.solo), .rb.has-pane { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+/* The editor's canvas stays at least ~480 px wide (a 380 px card, its 68 px of controls, a margin): a narrower inspector
+   sooner, then canvas over inspector, the page scrolling (as at 760 below, for the editor only) */
+@media (max-width: 1075px) {
+  .pill-panel.editor { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+@media (max-width: 1035px) {
+  .view:has(.pill-panel.editor) { overflow-y: auto; }
+  .view > .page:has(.pill-panel.editor) { height: auto; min-height: 100%; }
+  .pill-panel.editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar) minmax(58px, auto) auto auto auto; height: auto; }
+  .pill-panel > .insp { grid-column: 1; grid-row: auto; overflow: visible; }
+  .ed-main { min-height: 480px; }
+}
+/* A narrow window stacks each page: the top bar, the canvas, then the inspector under it, the page scrolling */
+@media (max-width: 760px) {
+  .view { overflow-y: auto; }
+  .view > .page { height: auto; min-height: 100%; }
+  .wb, .wb:not(.solo), .rb, .rb.has-pane, .pill-panel.editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar) auto auto; height: auto; }
+  .rb.has-pane, .pill-panel.editor { grid-template-rows: var(--bar) minmax(58px, auto) auto auto auto; }
+  :is(.wb, .rb, .pill-panel) > .insp { grid-column: 1; grid-row: auto; overflow: visible; }
+  .wb { align-content: start; }   /* (a short page: the inspector the gap under the canvas, not pushed down by the rows' stretch) */
+  .canvas { overflow: visible; }
+  .canvas.desk, .canvas.pv-desk { min-height: 420px; }
+  .rb-main { min-height: 560px; overflow: visible; }
+  .ed-main { min-height: 480px; }
+}
+
+/* Active app: the "Any app" / "In outlook" chip on a rule and in the pill editor, and its picker */
+/* A player's icon (Settings → Media, a media step): the app's own, from Rondell */
+.pl-ico { display: block; flex: none; width: 16px; height: 16px; object-fit: contain; }
+.apps-row .apps-b, .cc .apps-b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Record and replay: Record, then the recorded list as flat rows split by hairlines */
+.act-live { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 0; color: var(--t2); }
+.act-live .rec-dot { margin-right: 8px; }
+.act-live .btn { margin-left: 14px; }
+.act-rec .hint { margin-top: 6px; }
+.pill-panel.editor .step-body > .field:has(> .act-list) { align-items: start; }
+.pill-panel.editor .step-body > .field:has(> .act-list) > label { padding-top: 8px; }
+.act-list { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.lrow.act-row { display: block; }   /* its action line, then the text field Item with text… opens under it */
+.act-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 42px; padding: 6px 0; }
+.act-ico { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: var(--r2); background: var(--s2); color: var(--t2); }
+.act-t { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.act-main .badge { flex: none; }
+.act-main > .dd.inline { margin-left: 36px; }
+.act-more.field { margin: 0 0 10px 36px; }
+.pill-panel.editor .step-body .act-more > label { color: var(--t3); font-weight: 500; font-size: 13px; }
+
+/* Ask me's choices: a template field per row, its Add data beside it, then Remove */
+.ask-choices { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.ask-list { list-style: none; margin: 0; padding: 0; display: grid; width: 100%; min-width: 0; }
+.lrow.ask-row { align-items: flex-start; gap: 4px; min-width: 0; padding-block: 6px; }
+.ask-row .tpl { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 4px; }
+.ask-row .tpl-edit { flex: 1; min-width: 0; }
+.ask-row .tpl .add-data { flex: none; margin-top: 2px; }
+.ask-row > .icon-btn { flex: none; }
+
+/* Mouse gestures: the Gesture row's button (the drawing in small, or Record) and the recorder's canvas */
+.gest-thumb { display: inline-flex; margin: 0 -2px; }
+.gest-thumb svg { display: block; }
+.gest-thumb .line { fill: none; stroke: var(--accent-text); stroke-width: 1.8px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.gest-thumb .dot { fill: var(--t1); }
+/* The recorder (gestureDialog, an openModal full): the screen is the canvas; the duration bar under the drawing (a 4 px
+   track, the accepted times as an accent band, the recorded time a 2 px tick, the values in 12 px) */
+.gest-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: var(--s1); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* A drawn area (regionDialog, the same cover): the area as a soft fill with a t1 rim; "Draw here" until there is one */
+.region-cv { overflow: hidden; }
+.region-box { position: absolute; border-radius: var(--r1); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--t1); pointer-events: none; }
+.region-hint { position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px/1 var(--font); color: var(--t3); pointer-events: none; }
+.gest-tl { position: absolute; height: 40px; pointer-events: none; }
+.gest-tl .tl-track { position: absolute; left: 0; right: 0; top: 18px; height: 4px; border-radius: var(--rf); background: var(--s2); }
+.gest-tl .tl-win { position: absolute; top: 14px; height: 12px; border-radius: var(--rf); background: var(--accent); opacity: .7; }
+.gest-tl .tl-now { position: absolute; top: 10px; width: 2px; height: 20px; margin-left: -1px; border-radius: var(--rf); background: var(--t1); }
+.gest-tl .tl-v { position: absolute; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+.gest-tl .tl-v.main { top: -12px; color: var(--t1); font-weight: 600; }
+.gest-tl .tl-v.lo, .gest-tl .tl-v.hi { top: 32px; color: var(--t3); }
+.gest-warn { position: absolute; left: 0; right: 0; bottom: 96px; text-align: center; pointer-events: none; }
+.modal.full .rl-field { min-height: var(--ctl); border-top: 0; gap: 8px; }
+.modal.full .rl-field > label { flex: none; }
+.modal.full .rl-field input[type="range"] { width: 100px; min-width: 0; flex: none; }
+.modal.full .slider-row { gap: 8px; }
+.modal.full .slider-row output { min-width: 36px; }
+
+/* Shortcuts (docs/hotkeys-and-gestures.md): the control (key chips, the gesture chip, a clash's warn mark), the page's cards, Add a pill */
+.sc { min-width: 0; }
+.keychip.bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.keychip.gch { padding: 0 1px; }
+.gch.keychip > .icon-btn:first-child { width: 22px; height: 22px; }   /* the recorded gesture: its 22 px thumbnail is the hover fill */
+.gch { display: inline-flex; align-items: center; }
+/* a pill's abbreviation: a key chip with a "typed" glyph and its text as a key cap (a click edits it), a clash's ! after
+   it; edited in a field of the chip's height */
+.ab { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.ab-chip { gap: 6px; padding-left: 7px; }
+.ab-chip > .i { flex: none; display: flex; color: var(--t3); }
+.ab-t { min-width: 0; padding: 0; border: 0; border-radius: var(--r1); background: none; color: inherit; font: inherit; cursor: pointer; }
+.ab-t > .kc-t { display: block; max-width: 16ch; }
+.input.ab-in { width: 15ch; height: 24px; padding: 0 8px; }
+/* The global keys and gesture on a ring page: shared, so no x; a clicked chip goes to the Shortcuts page */
+.keychip.shared { --rim-sh: inset 0 -1px 0 var(--cap-edge); cursor: pointer; transition: box-shadow var(--d-out) var(--ease-out); }
+.keychip.shared:hover { transition-duration: var(--d-in); }
+/* Shortcuts: the canvas lists (Global, Rings, Pills), a row each: who, then its keys and its gesture in two columns on
+   the right, the same in every list (a row with one control starts it in the keys' column); a warning is a mark after its
+   chips (helpTip warn), never a line; the keys' 344 px fit a four-key combo, an abbreviation and its clash mark on one line (a longer pair wraps) */
+.lrow.sc-row { display: grid; grid-template-columns: minmax(0, 1fr) 344px 104px 24px; gap: 6px 16px; align-items: center; padding: 4px 12px; }
+.sc-row > .sc-k { grid-column: 2; display: flex; align-items: center; gap: 8px; }   /* (Global's no-hotkey mark after + Key) */
+.sc-row > .sc-g { grid-column: 3; display: flex; align-items: center; gap: 6px; }   /* (no line box: the chip's middle is the keys') */
+/* a row's only control (Global's Hotkeys, Gesture, Hold time) starts where the keys do, across both */
+.sc-row > :where(.sc-who) + .sc-g, .sc-row > .slider-row, .sc-row > .sc-k:not(:has(~ .sc-g)) { grid-column: 2 / 4; }
+.sc-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sc-nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sc-name { padding: 0; border: 0; background: none; text-align: left; font-size: 13.5px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--r1); }
+.sc-name:hover { text-decoration: underline; }
+.sc-nm small { color: var(--t3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-nm .badge { flex: none; align-self: center; }   /* a turned-off ring's Off */
+/* A Rings or Pills row's ×, in the rows' last 24 px track (every list keeps it empty, so the columns line up and the × never
+   meets a clash mark, N66), shown while the row is hovered or has focus */
+.lrow.sc-row.sc-rmv { position: relative; }
+.sc-rm { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity var(--d-out) var(--ease-out); }
+.sc-row:hover .sc-rm, .sc-row:focus-within .sc-rm { opacity: 1; transition-duration: var(--d-in); }
+/* the right columns take 528 px: below 1008 a name would get too little room (about 180 px at 1009), so a row is a line:
+   who left, its controls right (a slider 240 px, as Media's), wrapping under it, still right, only where they don't fit;
+   a row with a × keeps its room, the × in it 6 px from the edge (so a 600 px ring row keeps + Key and + Gesture on its line) */
+@media (max-width: 1008px) {
+  .lrow.sc-row { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .sc-row > .sc-who { flex: 1 1 auto; }
+  .sc-row > .sc-k { min-width: 0; }
+  .sc-row > .slider-row { flex: 0 1 240px; }
+  .lrow.sc-row.sc-rmv { padding-right: 36px; }
+  .sc-rm { right: 6px; }
+}
+
+/* Settings → Media: the volume's keys ("Hold [Alt + 0] + scroll") and its step slider at the right of their rows */
+.md-hold { color: var(--t2); font-size: 13.5px; }
+.md-hold > span { white-space: nowrap; }
+.md-step, .lrow > .r > .slider-row { width: 240px; }   /* (Media's Overlay time too) */
+.lrow .slider-row output { color: var(--t1); }
+
+
+/* ── Canvas lists and the pages' small parts (docs/settings-window.md) ── */
+/* A canvas of lists stays on the sky, the lists are the boxes: their edges where the Rings page's containers sit. Canvas and
+   view reach 4 px into the gaps, so nothing clips a focus ring there (N66) */
+.view { margin-inline: -4px; padding-inline: 4px; }
+.wb > .canvas:not(.desk, .pv-desk) { margin: -4px -4px 0; padding: 4px 4px 16px; }
+.canvas > .col { display: flex; flex-direction: column; gap: 16px; }
+.wb.solo > .canvas > .col:not(.center) { max-width: 860px; margin: 0 auto; }
+.col.center { max-width: 704px; margin: 0 auto; padding-top: 20px; }
+:is(.models-sec, .keys-sec, .sc-card, .fs-sec) > .btn { margin-top: 8px; }   /* Add model, Add key, Add a pill, Add folder…: under the list they add to */
+.col > section > .gh, .col > .gh { padding-left: 2px; }
+/* List group: one --s0 surface with a --hair rim; its rows are 44 px, a hairline from x 12 above all but the first,
+   the picked one --sel with a 2 px --line-hi left edge. The act, ask, choice and question rows are .lrow too */
+/* (flex: none: overflow hidden would let a flex column squeeze the group shut instead of scrolling the pane) */
+.lg { flex: none; border-radius: var(--r4); background: var(--s0); box-shadow: inset 0 0 0 .5px var(--hair); overflow: hidden; }
+.lrow {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--row); padding: 0 12px;
+  border: 0; background: linear-gradient(var(--hair), var(--hair)) no-repeat 12px 0 / calc(100% - 12px) 1px; box-shadow: var(--rim-sh, 0 0 transparent);
+  color: var(--t1); text-align: left; font: inherit;
+  transition: box-shadow var(--d-out) var(--ease-out);
+}
+.lrow:first-child { background-image: none; }
+button.lrow { cursor: pointer; }
+button.lrow:hover { transition-duration: var(--d-in); }
+.lrow .nm { font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.lrow .nm.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lrow .m-id { flex: none; }
+.lrow .ico-c { width: 20px; display: grid; place-items: center; flex: none; color: var(--t2); }
+/* a logo's 30 px tile; a list with logos gives its glyph rows one too, so the names line up */
+.lrow .ico-c.tile { width: 30px; height: 30px; border-radius: var(--r2); background: var(--s3); }
+.lrow .r { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--t2); font-size: 12px; }
+/* a dropdown there is a control, not the row's quiet meta */
+.lrow .r .dd { color: var(--t1); font-size: 13px; }
+.lrow.sel { background-color: var(--sel); --rim-sh: inset 2px 0 0 var(--line-hi); }
+/* In a right pane the pane is the box, so its lists are flat (N11): the hairlines stay, the rows at the pane's padding. A
+   clickable row's hover and pick reach 8 px past the text, so they read as a row; nothing clips a focus ring (N66) */
+.insp :is(.lg, .ed-rows, .grp-rows) { border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.insp .lg .lrow, .insp :is(.ed-rows, .grp-rows) > *, .insp .grp-rows > .row.stack { padding-inline: 0; background-position: 0 0; background-size: 100% 1px; }
+.insp .lg :is(button.lrow, .lrow.sel) { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; border-radius: var(--r2); background-position: 8px 0; background-size: calc(100% - 16px) 1px; }
+/* the inspector's foot: one quiet action under a hairline, at the bottom */
+.insp-foot { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.mon-host:empty + .lrow { background-image: none; }   /* the Chat panel's Screen row is first while it shows */
+/* a checklist (Your languages): option-list rows (.opt) with the check column; it scrolls in the inspector */
+.insp:has(.langs-list) > .grp { flex: 1 1 auto; min-height: 0; }
+.langs-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.langs-list .opt:focus-visible { background: var(--sel); }   /* the active row from the keyboard is --sel too, under its ring */
+.langs-pop > .langs-list { padding: 6px; }   /* in a popup (Voice input's Languages): the list's inset */
+
+/* ── Faked desktops: a page that styles something on screen shows it ── */
+.canvas.desk, .canvas.pv-desk { padding: 0; overflow: hidden; }
+.canvas.desk { background: var(--desk-bg); }
+/* the previews' wallpaper (Theme, Chat panel, Notes) */
+.canvas.pv-desk { background: var(--desk-bg); }
+.ap-prev, .th-prev { position: absolute; inset: 0; }
+.tp-doc, .fp-doc2 { position: absolute; border-radius: var(--r4); background: var(--pop); border: 1px solid var(--hair); box-shadow: var(--doc-shadow); overflow: hidden; }
+.tp-doc { left: 24px; bottom: 44px; width: min(400px, 56%); height: 360px; }
+.tp-tb { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--doc-bar); }
+.tp-tb i { width: 8px; height: 8px; border-radius: 50%; background: var(--doc-dot); }
+.tp-lines { padding: 16px; display: grid; gap: 12px; }
+.tp-lines i { display: block; height: 6px; border-radius: 3px; background: var(--doc-line); }
+.tp-lines i:nth-child(2n) { width: 82%; } .tp-lines i:nth-child(3n) { width: 54%; } .tp-lines i:nth-child(5n) { width: 92%; }
+/* a neutral .badge on the faked desktop, over the window's tint so its ink reads on any wallpaper */
+.pv-chip { position: absolute; left: 16px; bottom: 16px; z-index: 2; background: linear-gradient(var(--rim), var(--rim)), var(--win-tint); }
+/* the previews' glass: on the Theme and Chat panel pages the theme's own numbers (ringGlass), elsewhere stock Acrylic's */
+.gl { position: absolute; overflow: hidden; background: var(--gl-bg); -webkit-backdrop-filter: var(--gl-filter); backdrop-filter: var(--gl-filter); border: var(--gl-border); box-shadow: var(--gl-shadow); color: var(--t1); }   /* the native glass ink (Ink.t1) */
+.gl::after, .th-prev .rpill::after, .ring-stage .rpill::after, .lk-anim .rpill::after, .rpill.disc .dk::after, .tap-p.set::after, .rpill.float::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--gl-sheen); }
+.gl > * { position: relative; z-index: 1; }
+.ring-stage .rpill::after, .lk-anim .rpill::after, .rpill.disc .dk::after, .tap-p.set::after, .rpill.float::after { z-index: -1; }   /* under the icon and name, as native's sheen */
+/* the Quick Search panel (answer page): its header, bubbles, model rows, answers and the follow-up bar; it keeps the
+   chat panel's face and weights (its answer font, 500 body), not Settings' */
+.qs-panel { display: flex; flex-direction: column; min-height: 0; color: var(--t1); font-weight: 500; }
+.qs-hd { height: 44px; display: flex; align-items: center; flex: none; padding: 0 8px 0 16px; font: 600 13px var(--font); }
+.qs-ic { margin-left: auto; display: flex; gap: 8px; color: var(--t3); }
+.qs-body { flex: 1; min-height: 0; overflow: hidden; padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px; font-family: var(--answer-font, var(--font)); font-weight: 500; font-size: calc(15px * var(--k, 1)); line-height: 1.6; }
+.qs-hd b { font-weight: inherit; }
+.qs-q { align-self: flex-end; max-width: 82%; padding: 8px 12px; border-radius: 16px; background: var(--accent-soft); font: 500 14px/1.4 var(--font); }
+.qs-model { display: flex; align-items: center; gap: 8px; font: 600 12px var(--font); color: var(--t1); }
+.qs-model i { width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, .08); display: grid; place-items: center; }
+.qs-a { display: flex; flex-direction: column; gap: 8px; font-weight: 400; }
+.qs-a p { margin: 0; }
+.qs-a b { font-weight: 600; }
+.qs-a ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.qs-a li::marker { color: var(--t3); }
+.qs-a code { font: 400 .86em var(--mono); background: rgba(255, 255, 255, .08); padding: 1px 4px; border-radius: 4px; }
+.qs-meta { display: flex; align-items: center; gap: 12px; font: 500 12px var(--font); color: var(--t3); }
+/* the sources' site icons (template.html .stack): 16 px, overlapping, each site's letter under its favicon on white */
+.qs-src { display: flex; align-items: center; gap: 6px; }
+.qs-fav { display: inline-flex; }
+.qs-fav i { position: relative; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, .08); font: 600 9px/1 var(--font); text-transform: uppercase; box-shadow: 0 0 0 1.5px #121212; }
+.qs-fav i + i { margin-left: -6px; }
+.qs-fav svg { position: absolute; inset: 0; width: 100%; height: 100%; padding: 3px; background: #fff; fill: #1b1b1b; }
+.qs-fav i + i svg { fill: #f48024; }
+.qs-comp { flex: none; margin: 8px 12px 12px; height: 40px; border-radius: var(--rf); background: linear-gradient(var(--accent-soft), var(--accent-soft)), rgba(255, 255, 255, .08); display: flex; align-items: center; padding: 0 4px 0 16px; font: 500 13px var(--font); color: var(--t3); }
+.qs-send { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--on-accent); }
+/* Intelligent UI on (sections.js qsLineChart): OpenUI's LineChart as the page draws it, its 12 px label type at the
+   preview's scale, inked from the panel's own colour (the bundle's 60 % text alpha) so both themes hold */
+.qs-lc { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font: 400 11px/1.25 var(--font); }
+.qs-lc > span:first-child { color: color-mix(in srgb, currentColor 60%, transparent); }
+.qs-lc svg { display: block; width: 100%; height: auto; }
+.qs-lc text { fill: color-mix(in srgb, currentColor 60%, transparent); font: 400 10px var(--font); }
+.qs-lc text.t { fill: currentColor; font-size: 11px; }
+.qs-lc .g { stroke: color-mix(in srgb, currentColor 14%, transparent); stroke-width: 1; stroke-dasharray: 4 4; }
+.qs-lc .ln { fill: none; stroke: var(--chart-4); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.qs-lg { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.qs-lg i { width: 10px; height: 10px; border-radius: 2px; background: var(--chart-4); }
+/* Settings → Chat panel */
+.ap-doc { left: 28px; top: 64px; width: min(360px, 52%); height: 360px; }
+.ap-tx { padding: 16px 20px; font: 400 14px/1.7 var(--serif); color: var(--doc-ink); }
+.ap-tx mark { background: var(--doc-mark); color: var(--doc-mark-ink); border-radius: 2px; padding: 1px 0; }
+.ap-win { left: 84px; top: 452px; width: min(300px, 42%); height: 250px; }
+.ap-prev .qs-panel { top: 12px; right: 12px; bottom: 12px; width: 344px; border-radius: var(--r4); }
+.ap-cur { display: none; position: absolute; color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+.ap-prev[data-mode="cursor"] .qs-panel { right: auto; left: 52%; top: 34%; bottom: auto; height: 340px; width: 300px; }
+/* where the user left it: moved off the right edge, over the middle of the desktop */
+.ap-prev[data-mode="last"] .qs-panel { right: auto; left: 40%; top: 14%; bottom: auto; height: 440px; width: 320px; }
+.ap-prev[data-mode="cursor"] .ap-cur { display: block; left: calc(52% - 14px); top: calc(34% - 14px); }
+.ap-prev[data-size="s"] .qs-body { --k: .875; } .ap-prev[data-size="l"] .qs-body { --k: 1.125; } .ap-prev[data-size="xl"] .qs-body { --k: 1.25; }
+.ap-prev[data-view="minimal"] .qs-model, .ap-prev[data-view="minimal"] .qs-meta, .ap-prev[data-view="simple"] .qs-st { display: none; }
+.ap-prev[data-favicons="off"] .qs-fav svg { display: none; }   /* Source icons off: the letters */
+/* a light panel: the page's light panel-mode colours (template.html html.panel) over the light glass */
+.ap-prev[data-theme="light"] .qs-panel { color: #141413; }
+.ap-prev[data-theme="light"] .qs-q { background: rgba(27, 26, 23, .07); }
+.ap-prev[data-theme="light"] .qs-send { background: #1b1a17; color: #f3f1ec; }
+.ap-prev[data-theme="light"] .qs-a li::marker { color: #73726c; }
+.ap-prev[data-theme="light"] .qs-model i, .ap-prev[data-theme="light"] .qs-a code, .ap-prev[data-theme="light"] .qs-comp { background: rgba(0, 0, 0, .06); }
+.ap-prev[data-theme="light"] .qs-ic, .ap-prev[data-theme="light"] .qs-meta { color: #73726c; }
+.ap-prev[data-theme="light"] .qs-comp { color: #8a8985; }
+.ap-prev[data-theme="light"] .qs-fav i { background: rgba(0, 0, 0, .06); box-shadow: 0 0 0 1.5px #f3f1ec; }
+/* The notes panel, one component: the note window (notes.html, html.mode-panel > main.note-app) and Settings' previews
+   (notesPanel: Notes, Theme) draw it from these rules; notes.css keeps the page's own (sticky note, files, voice, drag).
+   Scoped by :where(), so each rule weighs what it does on the page. Its list (184 px), a hairline, the open note (its first
+   line the title), the pin under the × */
+:where(.note-app) { --t2: var(--note-t2); --t3: var(--note-t3); font: 500 14px/1.55 var(--font); }
+.mode-panel .note-app { display: grid; grid-template-columns: 184px 1px minmax(0, 1fr); }
+:where(.note-app) .pane { position: relative; height: 100%; min-width: 0; }
+:where(.note-app) .ed {
+  max-height: 100vh; overflow-y: auto; scrollbar-width: none; outline: none;
+  white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent-text); user-select: text;
+}
+:where(.note-app) .ed > * { margin: 0; }
+:where(.note-app) .ed > * + * { margin-top: 6px; }
+:where(.note-app) .ed > blockquote + *, :where(.note-app) .ed > * + blockquote { margin-top: 8px; }
+:where(.note-app) .ed blockquote { padding-left: 12px; box-shadow: inset 2px 0 0 var(--accent-text); user-select: text; }
+:where(.note-app) .ed blockquote .src { display: block; font-size: 12px; font-weight: 500; color: var(--t3); }
+/* The shared 24 px .icon-btn (hover fill, press), round and placed in the corner; the pin a quiet button under it, in its
+   gutter (the text keeps its width): on, it's selected (--sel and a rim, N81), off it's muted */
+:where(.note-app) .x { position: absolute; z-index: 2; padding: 0; border-radius: var(--rf); top: 14px; right: 14px; }
+:where(.note-app) .pin { position: absolute; z-index: 2; top: 44px; right: 14px; padding: 0; border-radius: var(--rf); color: var(--t3);
+  transition: color var(--d-out) var(--ease-out), background-color var(--d-out) var(--ease-out), box-shadow var(--d-out) var(--ease-out); }
+:where(.note-app) .pin[aria-pressed="true"] { background: var(--sel); box-shadow: inset 0 0 0 .5px var(--line-hi); color: var(--t1); }
+:where(.note-app) .pin:focus-visible { color: var(--t1); }
+.mode-panel :where(.note-app) .ed { height: 100%; padding: 20px 52px 20px 24px; }
+.mode-panel :where(.note-app) .ed > div:first-child { font-size: 16px; font-weight: 600; }
+:where(.note-app) .list { padding: 12px 8px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-y: auto; scrollbar-width: none; }
+:where(.note-app) .nrow {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: var(--rf);
+  background: transparent; color: var(--t2); font: 600 13px/1 var(--font); text-align: left; min-width: 0;
+  transition: box-shadow var(--d-out) var(--ease-out);
+}
+:where(.note-app) .nrow span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.note-app) .nrow:hover { transition-duration: var(--d-in); }   /* (its --hover: the one hover rule, last) */
+:where(.note-app) .nrow:focus-visible { outline-offset: -2px; }
+:where(.note-app) .nrow[aria-current="true"] { background: var(--accent-soft); color: var(--t1); }
+:where(.note-app) .vline { background: var(--line-soft); margin: 16px 0; }
+/* The list's top 12 px is a margin in the panel, so no row scrolls under the drag band */
+.mode-panel :where(.note-app) .list { margin-top: 12px; padding-top: 0; }
+/* Settings → Notes: the notes panel on the Chat panel's desktop, placed by data-place, in the theme's glass */
+.np-panel { left: 30%; top: 16%; width: 440px; max-width: calc(70% - 24px); height: 300px; border-radius: var(--r6); }
+.np-panel > .note-app { height: 100%; }
+/* A narrow canvas shrinks the panel: its list gives way before the open note does */
+.np-panel .note-app { grid-template-columns: min(184px, 43%) 1px minmax(0, 1fr); }
+.np-prev[data-place="cursor"] .np-panel { left: calc(30% + 6px); top: calc(46% + 10px); }
+.np-prev[data-place="cursor"] .ap-cur { display: block; left: calc(30% - 8px); top: calc(46% - 10px); }
+/* Settings → Theme: a fixed stage (sections.js TP_W × TP_H) scaled to the canvas, so the pieces never overlap; the left
+   column holds the pills, the bar and the notes panel (drawn larger and scaled into its place, so its note reads), the
+   chat panel takes the right */
+.tp-stage { position: absolute; left: 0; top: 0; width: 720px; height: 760px; transform-origin: 0 0; }
+.tp-pills { position: absolute; left: 24px; top: 24px; display: grid; grid-template-columns: repeat(2, 150px); gap: 24px 36px; }
+.th-prev .rpill.static { position: relative; border: var(--gl-border); box-shadow: var(--gl-shadow); }
+.th-prev .rpill.static:hover { transform: none; }
+.tp-bar { left: 0; top: 168px; width: 384px; height: 52px; border-radius: var(--rf); display: flex; align-items: center; padding: 0 8px 0 20px; font: 500 14px var(--font); color: var(--gl-hint); }   /* the bar's hint on glass; typed text would be t1 */
+.tp-send { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--on-accent); }
+.tp-ans { left: 420px; top: 0; width: 300px; height: 100%; border-radius: var(--r4); }
+.th-prev .np-panel { left: 0; top: 260px; width: 452px; max-width: none; height: 588px; transform: scale(.85); transform-origin: 0 0; }
+.th-prev .qs-panel { height: 100%; }
+.th-prev .qs-meta, .th-prev .qs-comp { display: none; }
+/* the Chat panel preview's back window (.ap-win) */
+.fp-doc2 { right: 28px; top: 300px; width: min(340px, 46%); height: 440px; }
+.insp > .pane-tabs { margin-top: 5px; }
+
+/* Ask AI (steps.js qList): the questions are one list (.lg); a row opens in place to its kind, wording, name and options */
+.seg-b:disabled { opacity: .4; cursor: default; box-shadow: none; color: var(--t2); }
+.qs { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.qs > .qlist { width: 100%; }
+.q-row .r { flex: none; }
+.q-row .r b { color: var(--t1); font-weight: 600; font-size: 13px; }
+.q-row .q-chev { display: flex; color: var(--t3); transition: transform var(--d-flat) var(--spring-flat); }
+.q-row[aria-expanded="true"] .q-chev { transform: rotate(180deg); }
+.q-open { display: grid; gap: 12px; padding: 4px 16px 16px; min-width: 0; }
+.q-open .in-row .input { width: 180px; }
+.q-open .q-foot { display: flex; justify-content: flex-end; }
+.q-open .q-kind .seg-b { flex: 1 1 0; padding: 0 4px; }
+/* a picture in a wording: a token with its thumbnail; + Add data and + Add picture side by side under it */
+.token.pic { padding-left: 2px; }
+.token.pic img { width: 16px; height: 16px; border-radius: 2px; object-fit: cover; }
+.tpl-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.pic-ico { width: 20px; height: 20px; border-radius: 3px; object-fit: cover; }
+/* Sort into's choices (a description under a name when it has one) and Rate's levels (a grip to order them) */
+.q-opts { display: grid; gap: 8px; min-width: 0; }
+.ch-f { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.ch-f .input { width: 100%; }
+.ch-d { height: 28px; font-size: 12px; color: var(--t2); }
+.lrow.ch-row.drop-before { box-shadow: inset 0 2px 0 0 var(--accent-text); }
+.lrow.ch-row.drop-after { box-shadow: inset 0 -2px 0 0 var(--accent-text); }
+.ch-row .icon-btn[aria-pressed="true"] { color: var(--accent-text); }
+/* its answers as chips side by side under its card; "+N" lists the rest */
+.flow-gap .outs.many { gap: 6px; }
+.o-chip.o-more { padding: 0 10px; }
+html.calm .q-row .q-chev { transition: none; }
+
+/* The welcome window (welcome.js): the whole window, its nav and page hidden. A step is the question on the left (the
+   lockup and "2 of 6", a 28 / 600 Display title, its list rows, Skip and Continue) and the faked
+   desktop on the right (.canvas.desk's wallpaper, .gl glass for the find bar, .rpill for the ring, a taskbar) */
+.app.welcome { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding: 0; }
+.app.welcome > :not(.wl) { display: none; }
+.wl { position: relative; height: 100%; min-height: 0; outline: none; }   /* (focused at each step's start, never drawn) */
+.wl-step { display: grid; grid-template-columns: minmax(340px, 404px) minmax(0, 1fr); height: 100%; min-height: 0; }
+.wl-left { display: flex; flex-direction: column; gap: 28px; min-height: 0; padding: 26px 36px 28px; }
+.wl-top { display: flex; align-items: center; justify-content: space-between; height: 22px; color: var(--t1); }
+.wl-count { font-size: 12px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.wl-title { margin-top: 24px; font: 600 28px/1.15 var(--font-d); letter-spacing: -0.02em; color: var(--t1); text-wrap: balance; }
+.wl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.wl-body > .btn.ghost { align-self: flex-start; }
+.wl-body .lrow .r { margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--t2); font-size: 12px; }
+.wl-body .lrow .r :is(.dd, .input) { width: 180px; }
+.wl-body .lrow:has(.keys) { padding-block: 10px; }   /* (44 px on one line; a second hotkey's wrapped chip keeps off the edge) */
+.wl-langs .langs-list { max-height: 260px; overflow: auto; padding: 4px; }
+.wl-foot { display: flex; align-items: center; gap: 8px; }
+.wl-foot .btn.big { flex: 1; width: auto; }
+.wl-foot .btn.ghost { height: 44px; padding: 0 18px; }
+.wl-close { position: absolute; top: 12px; right: 12px; z-index: 5; }
+.wl-canvas { margin: 12px 12px 12px 0; padding: 0; overflow: hidden; border-radius: var(--r4); }
+.wl-note { margin: -16px 0 0; font-size: 12px; color: var(--t3); }   /* one quiet line: changeable later in Settings */
+.wl-body .wl-note { margin: 0; }
+.wl-beats .lrow { color: var(--t3); }
+.wl-beats .lrow.sel { color: var(--t1); }
+.wl-beats .lrow.done .ico-c { color: var(--ok); }
+.wl-beats .lrow { padding-block: 9px; }
+.wl-beats .nm { white-space: normal; line-height: 26px; }   /* (one line each, wrapping in a narrow window; key chips inline) */
+.wl-beats kbd { vertical-align: middle; margin-block: -2px; }
+.wl-beats .plus { margin: 0 3px; color: var(--t3); }
+/* A mail being written (no app's look): its bar, To and Subject, the body with the selection */
+.wl-mail { position: absolute; left: 40px; right: 40px; top: 40px; border-radius: var(--r4); background: var(--pop); box-shadow: var(--pop-shadow); overflow: hidden; font-size: 13px; color: var(--t3); }
+.wl-mail-bar { display: flex; justify-content: flex-end; gap: 14px; height: 30px; align-items: center; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.wl-mail-bar i { width: 10px; height: 2px; border-radius: 1px; background: var(--t3); opacity: .6; }
+.wl-mail-f { display: flex; gap: 12px; height: 34px; align-items: center; padding: 0 22px; border-bottom: 1px solid var(--line); color: var(--t2); }
+.wl-mail-f span { width: 52px; color: var(--t3); }
+.wl-mail-b { padding: 18px 22px 24px; font-size: 15px; line-height: 1.6; color: var(--t1); }
+.wl-mail.big .wl-mail-b { font-size: 17px; }
+.wl-mail mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--t1); border-radius: 2px; }
+/* Try it's practice text, really edited (Rondell pastes into it): the mail is its field, so the mail takes its focus ring */
+.wl-try { white-space: pre-wrap; }   /* (its stray spaces are the point) */
+.wl-try:focus-visible { outline: none; }
+.wl-mail:has(.wl-try:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }   /* (inside: light's dark ring is lost on the wallpaper) */
+.wl-ring { position: absolute; left: 50%; top: 58%; width: 0; height: 0; }
+.wl-ring.down { top: 68%; }
+.wl-ring .rpill { cursor: default; }
+.wl-cur { position: absolute; left: -3px; top: -2px; color: var(--t1); filter: drop-shadow(0 1px 2px var(--scrim)); }
+.wl-keys { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; color: var(--desk-plus); font-size: 20px; font-weight: 600; }
+.wl-keys kbd { height: 44px; min-width: 48px; padding: 0 14px; border-radius: var(--r3); font-size: 20px; background: var(--desk-cap); box-shadow: inset 0 -2px 0 var(--cap-edge); }
+.wl-bar { left: 50%; top: 22%; width: min(440px, 84%); transform: translateX(-50%); border-radius: 20px; }
+.wl-q { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; font-size: 14px; }
+.wl-q svg, .wl-row svg { flex: none; color: var(--t2); }
+.wl-row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 16px; font-size: 13px; font-weight: 600; }
+.wl-row .r { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--t3); }
+.wl-row.hot { background: var(--sel); }
+.wl-none { display: flex; align-items: center; height: 34px; padding: 0 16px; font-size: 13px; color: var(--t3); }
+.wl-task { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 14px; background: var(--pop); color: var(--t2); font-size: 12px; }
+.wl-tray { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r1); color: var(--t1); }
+.wl-tray.on { background: var(--hover); }
+.wl-tray.off { opacity: .4; }
+.wl-tip { position: absolute; bottom: 46px; right: 64px; padding: 6px 9px; border-radius: var(--r2); background: var(--pop); box-shadow: var(--pop-shadow); color: var(--t1); font-weight: 600; }
+@media (max-height: 540px) {   /* a small or much enlarged screen: the controls get the room, the ring the preview's */
+  .wl-left { gap: 16px; padding-block: 20px 18px; }
+  .wl-title { margin-top: 4px; }
+  .wl-left > .wl-note { margin-top: -6px; }
+  .wl-mail:not(.big) { display: none; }
+  .wl-keys { top: 14%; }
+  .wl-ring { top: 50%; }
+  .wl-ring.down { top: 60%; }
+}
+
+/* Hover: one rule for every shared control, --hover laid over the fill after the control's own rim (--rim-sh).
+   A control's own :hover only times it; the primary button and a picked chip brighten their fill instead (their :hover wins) */
+.nav-par:has(.nav-fold:hover) > .nav-ring:not(.is-ind),   /* the chevron over a parent row keeps its hover */
+:where(.nav-b, .nav-ring, .btn, .chip, .seg-b:not(.on), .dd, .input, .tpl-edit, .chip-input, .search, button.token, .mode-card, .ic-tile, .ic-pick, .help, .keychip.shared, button.lrow, .sh-grid .sc-main, .note-app .nrow, .pill-panel.editor .step-head, .rpill.ed-pill):not(:disabled):hover {
+  box-shadow: var(--rim-sh, 0 0 transparent), inset 0 0 0 999px var(--hover);
+}

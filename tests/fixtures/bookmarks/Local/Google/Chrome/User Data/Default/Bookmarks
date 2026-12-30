@@ -1,0 +1,47 @@
+{
+  "roots": {
+    "bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [
+      {"type": "folder", "name": "Work", "children": [
+        {"type": "folder", "name": "Projects", "children": [
+          {"type": "url", "name": "Roadmap", "url": "https://roadmap.example.com/"},
+          {"type": "url", "name": "Design review", "url": "https://design.example.com/review"}
+        ]},
+        {"type": "url", "name": "Calendar", "url": "https://calendar.example.com/"},
+        {"type": "url", "name": "Team wiki", "url": "https://wiki.example.com/"},
+        {"type": "url", "name": "Expenses", "url": "https://expenses.example.com/"}
+      ]},
+      {"type": "folder", "name": "Recipes", "children": [
+        {"type": "url", "name": "Pad see ew", "url": "https://padseeew.example.com/"},
+        {"type": "url", "name": "Pasta e fagioli", "url": "https://www.pastaefagioli.example.com/"},
+        {"type": "url", "name": "Fresh pasta dough", "url": "https://freshpasta.example.com/"},
+        {"type": "url", "name": "Chili con carne", "url": "https://chili.example.com/"},
+        {"type": "url", "name": "Miso glazed salmon", "url": "https://miso.example.com/salmon"},
+        {"type": "url", "name": "Focaccia", "url": "https://focaccia.example.com/"},
+        {"type": "url", "name": "Pasta alla Norma", "url": "https://norma.example.com/"},
+        {"type": "url", "name": "Dal tadka", "url": "https://dal.example.com/"},
+        {"type": "url", "name": "Shakshuka", "url": "https://shakshuka.example.com/"},
+        {"type": "url", "name": "Banana bread", "url": "https://bananabread.example.com/"},
+        {"type": "url", "name": "Green curry", "url": "https://greencurry.example.com/"},
+        {"type": "url", "name": "Ramen", "url": "https://ramen.example.com/"},
+        {"type": "url", "name": "Tacos al pastor", "url": "https://tacos.example.com/"},
+        {"type": "url", "name": "Borscht", "url": "https://borscht.example.com/"},
+        {"type": "folder", "name": "Italian", "children": [
+          {"type": "url", "name": "Risotto", "url": "https://risotto.example.com/"},
+          {"type": "url", "name": "Carbonara", "url": "https://carbonara.example.com/"},
+          {"type": "url", "name": "Osso buco", "url": "https://ossobuco.example.com/"},
+          {"type": "url", "name": "Tiramisu", "url": "https://tiramisu.example.com/"}
+        ]}
+      ]},
+      {"type": "folder", "name": "Reading list", "children": [
+        {"type": "url", "name": "Long read", "url": "https://longread.example.com/"}
+      ]},
+      {"type": "url", "name": "GitHub", "url": "https://github.example.com/"},
+      {"type": "url", "name": "YouTube", "url": "https://www.youtube.example.com/"},
+      {"type": "url", "name": "Wikipedia", "url": "https://wikipedia.example.com/"},
+      {"type": "url", "name": "Gmail", "url": "https://mail.example.com/"}
+    ]},
+    "other": {"type": "folder", "name": "Other bookmarks", "children": []},
+    "synced": {"type": "folder", "name": "Mobile bookmarks", "children": []}
+  },
+  "version": 1
+}

@@ -1,0 +1,53 @@
+# `cargo deny check` (tools/check.sh --all): the crates' licences and known vulnerabilities
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+exclude-dev = true
+
+[advisories]
+ignore = [
+    # zip 8 (fixed in 9; velopack needs 8): all of them are in extract, ZipStreamReader, symlinks and Unix permissions, AES
+    # or the old decoders. Rondell only lists entries with ZipArchive::new (core/builtin/zip.rs, deflate only) and unpacks
+    # with its own miniz_oxide reader; velopack reads only packages of the build's own feed, their hash checked first (N104)
+    "RUSTSEC-2026-0367", "RUSTSEC-2026-0368", "RUSTSEC-2026-0369", "RUSTSEC-2026-0429",
+    "RUSTSEC-2026-0545", "RUSTSEC-2026-0546", "RUSTSEC-2026-0547", "RUSTSEC-2026-0548",
+]
+
+# Permissive licences: they all fit into a GPL-3.0 program (Slint's crates are an exception, below). Rondell.notices.txt
+# carries their texts
+[licenses]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
+private = { ignore = true } # rondell itself (publish = false)
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+]
+exceptions = [
+    # BSD-style; bzip2's pure-Rust backend
+    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+    # Permissive and data only (Mozilla's root certificates, velopack's ureq); its text is in Rondell.notices.txt
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+    # Slint is GPL-3.0-only OR its royalty-free licence OR a paid one. Rondell is GPL-3.0 and takes the
+    # first. Only Slint's crates may be GPL.
+    { crate = "slint", allow = ["GPL-3.0-only"] },
+    { crate = "slint-build", allow = ["GPL-3.0-only"] },
+    { crate = "slint-macros", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-backend-selector", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-backend-winit", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-common", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-compiler", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-core", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-core-macros", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-renderer-software", allow = ["GPL-3.0-only"] },
+]

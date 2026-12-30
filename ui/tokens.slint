@@ -1,0 +1,74 @@
+// The overlay's colours: the one token source for overlay.slint (design-core), the same values as
+// settings.css :root. Rust's twin is pure::palette (app.rs); tests/tokens-native.test.js fails on a colour literal in
+// overlay.slint, and pure.rs palette_matches_tokens on a palette value that drifts from these.
+export global Ink {
+    // Text
+    out property <color> t1: #edebe7;          // titles, names, values, hot icons
+    out property <color> t2: #9b9995;          // body, meta, icons at rest, the bar's hint
+    out property <color> t3: #888683;          // placeholders, separators
+    out property <color> hot: #ffffff;         // a hovered ring pill's label and icon, a ghost button's glyph
+
+    // The one fill: primary buttons, on states, the volume and busy fills
+    out property <color> accent: #eeeae3;
+    out property <color> accent-h: #f7f4ee;
+    out property <color> accent-p: #dcd7cf;
+    out property <color> on-accent: #141311;   // text and glyphs on the accent
+    out property <color> accent-sel: #eeeae347; // the bar's text selection, 28 %
+    out property <color> dial: #eeeae34d;      // a dial pill's level, 30 % (42 % hot, its edge 85 %)
+    out property <color> dial-hot: #eeeae36b;
+    out property <color> dial-line: #eeeae3d9;
+
+    // White alphas
+    out property <color> s0: #ffffff0a;        // 4 %
+    out property <color> s1: #ffffff0d;        // 5 %
+    out property <color> s2: #ffffff12;        // 7 %
+    out property <color> s3: #ffffff14;        // 8 %: chips, icon tiles
+    out property <color> s4: #ffffff17;        // 9 %: the song's art tile
+    out property <color> hover: #ffffff0f;     // 6 %: a hovered row
+    out property <color> press: #ffffff10;     // a pressed button
+    out property <color> sel: #ffffff1a;       // 10 %: picked, on, key caps, neutral verdict, busy track
+    out property <color> line: #ffffff1f;      // 12 %: chip rims
+    out property <color> lift: #ffffff24;      // 14 %: a hovered button, a progress track
+    out property <color> muted: #ffffff47;     // 28 %: the volume's fill while muted
+    out property <color> sheen: #ffffff4d;     // 30 %: the volume bar fill's top row
+    out property <color> line-hi: #ffffff4d;   // 30 %: a focused text field's rim (settings.css --line-hi)
+    out property <color> off-ink: #ffffff66;   // 40 %: a disabled glyph
+    out property <color> faded: #ffffffa0;     // the bar's text once Jev answered, words not final yet
+    out property <color> switch-off: #ffffff29; // 16 %: a switch that is off
+
+    // The popup surface (settings.css --pop): the bar mic's menu
+    out property <color> pop: #232323;
+
+    // Over a thumbnail (the chip's remove button)
+    out property <color> over-thumb: #00000090;
+    out property <color> over-thumb-h: #000000c0;
+
+    // Status
+    out property <color> ok: #9bd8a9;
+    out property <color> danger: #f2998d;
+    out property <color> warn: #f0c987;
+    out property <color> ok-ink: #b9e8c4;
+    out property <color> danger-ink: #f6b4aa;
+    out property <color> ok-soft: #9bd8a929;   // 16 %
+    out property <color> danger-soft: #f2998d29;
+    out property <color> box-red: #e5484d;
+    out property <color> err-fill: #e5484d33;  // a refused file's chip: 20 % fill, 60 % rim, 25 % tile
+    out property <color> err-rim: #e5484d99;
+    out property <color> err-tile: #e5484d40;
+    out property <color> err-ink: #ff9b9b;
+    out property <color> err-glyph: #ffb4b4;
+
+    // The light chat panel (its header and buttons)
+    out property <color> light-t1: #1b1a17;
+    out property <color> light-t2: #5f5d59;
+    out property <color> light-t3: #7a7874;
+    out property <color> light-off-ink: #1b1a1766;
+    out property <color> light-sel: #0000001a;
+    out property <color> light-press: #00000010;
+    out property <color> light-disabled: #0000000f;
+
+    // The chat panel's glass as the answer page sees it (template.html html.panel --ring, kept equal by
+    // tests/tokens-answer.test.js): under its composer and round its source icons
+    out property <color> panel-ring: #121212;
+    out property <color> light-panel-ring: #f3f1ec;
+}

@@ -1,0 +1,189 @@
+{
+  "rondellRing": 1,
+  "note": "Keys left out",
+  "ring": {
+    "name": "Render",
+    "pills": [
+      {
+        "label": "Open Blender",
+        "icon": "auto",
+        "input": "none",
+        "hint": "",
+        "steps": [
+          {
+            "type": "run",
+            "command": "blender.exe",
+            "args": "",
+            "id": "s1"
+          }
+        ]
+      },
+      {
+        "label": "Export",
+        "icon": "auto",
+        "input": "none",
+        "hint": "",
+        "steps": [
+          {
+            "type": "ring",
+            "ring": "s1",
+            "id": "s1"
+          }
+        ]
+      },
+      {
+        "label": "Sum up",
+        "icon": "auto",
+        "input": "none",
+        "hint": "",
+        "steps": [
+          {
+            "type": "ai",
+            "model": "smart",
+            "message": "Sum up: {selection}",
+            "id": "s1"
+          }
+        ]
+      },
+      {
+        "label": "Queue job",
+        "icon": "auto",
+        "input": "none",
+        "hint": "",
+        "steps": [
+          {
+            "type": "api",
+            "method": "POST",
+            "url": "https://api.example.com/jobs",
+            "headers": "x-api-key:\nAuthorization: Bearer {key.render}",
+            "body": "{\"text\":\"{selection}\"}",
+            "id": "s1"
+          }
+        ]
+      }
+    ],
+    "tap": 2,
+    "iconsOnly": true,
+    "look": {
+      "formation": "circle",
+      "motion": "spring",
+      "w": 150,
+      "h": 40,
+      "gap": 12,
+      "distance": 0,
+      "ms": 740,
+      "middle": "roomy",
+      "magnet": true,
+      "iconBg": true,
+      "hoverName": true,
+      "magnetIcons": false,
+      "hoverEdge": 1
+    },
+    "sound": {
+      "sound": "clink",
+      "volume": 50,
+      "open": false,
+      "choose": false
+    },
+    "hideCursor": false,
+    "pick": {
+      "sub": "hover",
+      "hoverMs": 300,
+      "past": 0,
+      "backSwipe": true,
+      "backArrow": false,
+      "backCentre": false
+    },
+    "notApps": [
+      "obs64.exe"
+    ]
+  },
+  "subRings": [
+    {
+      "ref": "s1",
+      "name": "Export",
+      "pills": [
+        {
+          "label": "Final",
+          "icon": "auto",
+          "input": "none",
+          "hint": "",
+          "steps": [
+            {
+              "type": "notify",
+              "text": "Final export",
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "label": "Draft",
+          "icon": "auto",
+          "input": "none",
+          "hint": "",
+          "steps": [
+            {
+              "type": "notify",
+              "text": "Draft export",
+              "id": "s1"
+            }
+          ]
+        }
+      ],
+      "look": {
+        "formation": "circle",
+        "motion": "spring",
+        "w": 150,
+        "h": 40,
+        "gap": 12,
+        "distance": 0,
+        "ms": 740,
+        "middle": "roomy",
+        "magnet": true,
+        "iconBg": true,
+        "hoverName": true,
+        "magnetIcons": false,
+        "hoverEdge": 1
+      },
+      "sound": {
+        "sound": "clink",
+        "volume": 50,
+        "open": false,
+        "choose": false
+      },
+      "hideCursor": false,
+      "pick": {
+        "sub": "hover",
+        "hoverMs": 300,
+        "past": 0,
+        "backSwipe": true,
+        "backArrow": false,
+        "backCentre": false
+      }
+    }
+  ],
+  "opens": [
+    {
+      "when": "any",
+      "apps": [
+        "blender.exe",
+        "krita.exe"
+      ]
+    },
+    {
+      "when": "kind",
+      "kind": "url",
+      "under": {
+        "what": "titlebar"
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "smart",
+      "name": "Smart",
+      "provider": "anthropic",
+      "model": "claude-b"
+    }
+  ]
+}

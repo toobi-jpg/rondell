@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en" class="__QS_CALM__" data-view="__QS_VIEW__" data-theme="__QS_THEME__" data-size="__QS_SIZE__" data-font="__QS_FONT__" data-favicons="__QS_FAVICONS__" data-openui="__QS_OPENUI__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Everything is local (QuickSearch/lib, ../lib/ from the answers folder and from qs.localhost alike); the only thing
+     loaded from the web on its own is the sources' favicons (Google's favicon service; none with data-favicons="off"). Web images, video, audio and
+     Vimeo players load only once clicked (an address could carry data out): qs-page.js keeps every web address
+     out of the page until then, so https: in img-src / media-src and Vimeo's player in frame-src are for after a click;
+     blob: in media-src is a generated sound or video from the page's own data, which loads nothing.
+     The page's code is lib/qs-page.js: no inline scripts. Rondell also sends this policy as a response header. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src blob: https:; frame-src https://player.vimeo.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Quick Search</title>
+<script src="../lib/qs-theme.js"></script>
+<link rel="stylesheet" href="../lib/menu.css">
+<style>
+  /* Vendored fonts (QuickSearch/lib/fonts, OFL; versions in lib/README.md) */
+  @font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; font-display: swap; src: url(../lib/fonts/source-serif-4-latin-opsz-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; font-display: swap; src: url(../lib/fonts/source-serif-4-latin-ext-opsz-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap; src: url(../lib/fonts/source-serif-4-latin-opsz-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap; src: url(../lib/fonts/source-serif-4-latin-ext-opsz-italic.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400; font-display: swap; src: url(../lib/fonts/newsreader-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 400; font-display: swap; src: url(../lib/fonts/newsreader-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  /* Geist as Settings has it (settings.css): size-adjust 96 %, so 13.5 px draws at about 13 */
+  @font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; size-adjust: 96%; src: url(../lib/fonts/geist-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap; size-adjust: 96%; src: url(../lib/fonts/geist-cyrillic-wght-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  :root {
+    --bg: #141413;
+    --surface: #1d1c1a;
+    --surface-2: #262624;
+    --border: #2f2e2b;
+    /* t1, t2, t3 and the near-white primary (design-core) */
+    --text: #edebe7;
+    --text-2: #9b9995;
+    --text-3: #888683;
+    /* Accent: fills (send, to the end, a done task) use --accent with --on-accent; link hovers and markers --accent-text */
+    --accent: #eeeae3;
+    --accent-hover: #f7f4ee;
+    --accent-press: #dcd7cf;
+    --on-accent: #141311;
+    --accent-soft: rgba(238, 234, 227, .10);
+    --accent-text: #eeeae3;
+    --hover: #33322e;
+    --field: #ffffff0f;
+    --composer: #262624e6;
+    --placeholder: #888683;
+    /* A favicon's backdrop (most are drawn for a white page) */
+    --fav: #ffffff;
+    --thumb: #ffffff22;
+    --composer-shadow: #0000004d;
+    /* Code: plain code t2, keywords t1 at 600; functions and strings keep these hues */
+    --code-fn: #c8a6ff;
+    --code-str: #8fbf7f;
+    --warn: #f0c987;
+    --danger: #f2998d;
+    --switch-off: rgba(255, 255, 255, .16);
+    --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+    /* The reading serif (OFL) */
+    --reading: "Source Serif 4", "Iowan Old Style", Georgia, serif;
+    /* Every answer-text rule reads this, so another face can be set on <html> */
+    --answer-font: var(--sans);
+    /* The UI chrome (composer, buttons, meta, model row, sources, history) and, by default, the answer text */
+    --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg: #faf9f5;
+    --surface: #f0eee6;
+    --surface-2: #e8e6dc;
+    --border: #dedcd1;
+    --text: #141413;
+    --text-2: #3d3d3a;
+    --text-3: #73726c;
+    /* The primary is dark ink here */
+    --accent: #1b1a17;
+    --accent-hover: #2e2c28;
+    --accent-press: #000000;
+    --on-accent: #f3f1ec;
+    --accent-soft: rgba(27, 26, 23, .07);
+    --accent-text: #3d3b37;
+    --hover: #dedcd1;
+    --field: #ffffff8c;
+    --composer: #faf9f5eb;
+    --placeholder: #8a8985;
+    --thumb: #00000026;
+    --composer-shadow: #0000001f;
+    --code-fn: #6a3fb5;
+    --code-str: #3f7a32;
+    --warn: #9a6a12;
+    --danger: #b9483b;
+    --switch-off: rgba(0, 0, 0, .14);
+    color-scheme: light;
+  }
+  /* Text size (Settings → Chat panel, panel.textSize): everything in rem and em follows it */
+  html { --fs: 1; font-size: calc(100% * var(--fs)); }
+  html[data-size="s"] { --fs: 0.875; }
+  html[data-size="l"] { --fs: 1.125; }
+  html[data-size="xl"] { --fs: 1.25; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-2);
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 16px 48px; }
+  a { color: var(--text); text-decoration-color: var(--text-3); text-underline-offset: 3px; }
+  a:hover { color: var(--accent-text); text-decoration-color: var(--accent-text); }
+
+  .eyebrow { display: flex; gap: 10px; align-items: center; font-size: 0.8125rem; color: var(--text-3); }
+  .eyebrow .badge { color: var(--accent-text); }
+  .eyebrow a { color: var(--text-3); text-decoration: none; margin-left: auto; }
+  .eyebrow a:hover { color: var(--accent-text); }
+
+  h1 {
+    font-family: var(--serif);
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  h1 { font-size: clamp(2rem, 7vw, 2.75rem); line-height: 1.08; margin: 14px 0 0; }
+
+  /* The question, first and follow-ups alike: a tinted bubble on the right */
+  .prompt-row { display: flex; flex-direction: column; align-items: flex-end; margin-top: 24px; }
+  .prompt {
+    max-width: 78%; padding: 0.5625rem 1rem 0.625rem; background: var(--accent-soft); border-radius: 1.25rem 1.25rem 0.375rem 1.25rem;
+    color: var(--text); font-size: 0.9375rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  /* A long question shows its first 8 lines, Show more under it (qs-page.js foldPrompts) */
+  .prompt.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: clip; overflow-clip-margin: content-box; }
+  .more-q { margin-top: 4px; padding: 2px 4px; font: inherit; font-size: 0.8125rem; color: var(--text-3); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+  .more-q:hover { color: var(--text-2); }
+  .more-q:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; }
+  details.context { max-width: 78%; margin-top: 6px; font-size: 0.8125rem; text-align: right; }
+  details.context summary { cursor: pointer; color: var(--text-3); list-style: none; }
+  details.context summary::-webkit-details-marker { display: none; }
+  details.context summary:hover { color: var(--text-2); }
+  details.context blockquote {
+    margin: 8px 0 0; padding: 8px 12px; text-align: left; white-space: pre-wrap; max-height: 260px; overflow: auto;
+    border-left: 2px solid var(--text-3); background: var(--surface); border-radius: 0 8px 8px 0; color: var(--text-2);
+  }
+  .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 78%; margin-top: 8px; }
+  .files span {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; font-size: 0.8125rem; color: var(--text-2);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; overflow-wrap: anywhere;
+  }
+  .files svg { flex: none; color: var(--text-3); }
+
+  /* The model above each answer: its provider's logo and name */
+  .model-row { display: flex; align-items: center; gap: 10px; margin-top: 1rem; font-size: 0.8125rem; color: var(--text); }
+  .model-row .av { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--surface-2); }
+  .model-row .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .model-row .logo { width: 0.875rem; height: 0.875rem; }
+
+  /* "N sources" in the row under the answer: plain text after a few overlapping site icons, no box */
+  .sources-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+    font: inherit; font-size: 0.75rem; line-height: 1.35; color: var(--text-3); background: none; border: 0; border-radius: 6px; cursor: pointer;
+  }
+  .sources-btn:hover, .sources-btn[aria-expanded="true"] { color: var(--text); }
+  /* A site icon: its favicon over its first letter, which shows when the favicon can't load */
+  .stack { display: inline-flex; }
+  .stack i, .src .av {
+    position: relative; display: grid; place-items: center; overflow: hidden; flex: none;
+    background: var(--surface-2); color: var(--text-2); font: 600 0.5625rem/1 var(--sans); font-style: normal; text-transform: uppercase;
+  }
+  .stack i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ring, var(--bg)); }
+  .stack i + i { margin-left: -6px; }
+  .stack img, .src .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--fav); }
+  .sources-panel {
+    margin-top: 6px; padding: 6px 16px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  .query { margin-top: 10px; }
+  .query-text { display: flex; gap: 8px; align-items: center; color: var(--text-2); font-size: 0.875rem; }
+  .query-text svg { flex: none; color: var(--text-3); }
+  .results { list-style: none; margin: 4px 0 0; padding: 0 0 0 22px; }
+  .results li { margin: 3px 0; font-size: 0.8125rem; }
+  .results.failed { margin-top: 4px; font-size: 0.8125rem; color: var(--text-3); }
+  .src { display: flex; gap: 8px; align-items: center; min-width: 0; text-decoration: none; color: var(--text-2); }
+  .src .av { width: 14px; height: 14px; border-radius: 3px; }
+  .src .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src .host { color: var(--text-3); flex: none; }
+  .src:hover .title { color: var(--accent-text); }
+
+  .pending { display: flex; align-items: center; gap: 12px; margin-top: 36px; color: var(--text-3); font-size: 0.875rem; }
+  /* What the model is doing, with a light band sweeping across the text (qs-page.js phaseText) */
+  .pending .phase {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    background: linear-gradient(90deg, var(--text-3) 35%, var(--text) 50%, var(--text-3) 65%) 0 0 / 250% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shimmer 1.6s linear infinite;
+  }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  .pending .stop { margin-left: auto; }
+  .pending .sources-btn { margin-left: 4px; }
+  .answer + .pending { margin-top: 14px; }
+  .model-row + .pending { margin-top: 12px; }
+  /* While an answer streams in: a soft caret after the last word */
+  .answer.streaming > :last-child::after {
+    content: ""; display: inline-block; width: 0.5em; height: 1em; margin-left: 2px; vertical-align: -0.12em;
+    border-radius: 2px; background: var(--accent-text); opacity: .55; animation: blink 1s steps(2, start) infinite;
+  }
+  @keyframes blink { to { visibility: hidden; } }
+  /* A new block fades in as it streams (qs-page.js streamBlocks) */
+  .answer.streaming > .fresh { animation: fade-in .24s ease-out both; }
+  @keyframes fade-in { from { opacity: 0; } }
+
+  .answer {
+    margin-top: 24px; font-family: var(--answer-font);
+    font-size: 1rem; line-height: 1.6; font-weight: 400; color: var(--text);
+  }
+  .answer > :first-child { margin-top: 0; }
+  .model-row + .answer { margin-top: 10px; }
+  /* An OpenUI answer (qs-page.js openuiAnswer) takes the page's fonts: its stylesheet writes "Inter" into every text token
+     (no --openui-font-* use) and no Inter ships, so it fell to Arial. Labels, charts, tables in Geist; its prose in the answer
+     font at the answer's weights (its "wght" variation settings would override font-weight) */
+  .answer .ou { font-weight: 500; }
+  .answer .ou * { font-family: var(--sans); }
+  .answer .ou .openui-text-content, .answer .ou .openui-text-content * { font-family: var(--answer-font); }
+  .answer .ou .openui-text-content, .answer .ou .openui-text-content :is(p, li) { font-size: 1rem; line-height: 1.6; font-weight: 400; font-variation-settings: normal; }
+  .answer .ou .openui-text-content :is(strong, b, h1, h2, h3, h4, h5, h6) { font-weight: 600; font-variation-settings: normal; }
+  .answer .ou code, .answer .ou pre, .answer .ou pre * { font-family: var(--mono); }
+  .answer h1, .answer h2, .answer h3, .answer h4 {
+    font-family: var(--answer-font); font-style: normal; font-weight: 600; color: var(--text);
+    letter-spacing: -0.005em; line-height: 1.3;
+  }
+  .answer h1 { font-size: 1.4em; margin: 36px 0 0; }
+  .answer h2 { font-size: 1.2em; margin: 26px 0 0; }
+  .answer h3, .answer h4 { font-size: 1.05em; margin: 26px 0 0; }
+  .answer p { margin: 12px 0 0; }
+  .answer strong { color: var(--text); font-weight: 600; }
+  .answer ul, .answer ol { margin: 10px 0 0; padding: 0; }
+  .answer ul { list-style: none; }
+  .answer ul > li { position: relative; padding-left: 20px; margin-top: 6px; }
+  .answer ul > li::before {
+    content: ""; position: absolute; left: 2px; top: 0.68em;
+    width: 0.375em; height: 0.375em; border-radius: 50%; background: var(--text-3);
+  }
+  .answer ul ul > li::before { background: transparent; border: 1px solid var(--text-3); }
+  .answer ol { padding-left: 22px; }
+  .answer ol > li { margin-top: 6px; padding-left: 4px; }
+  .answer ol > li::marker { color: var(--text-3); }
+  /* an OpenUI answer's lists keep its own markers */
+  .answer .ou ul > li { padding-left: 0; }
+  .answer .ou ul > li::before { content: none; }
+  .answer li > ul, .answer li > ol { margin-top: 4px; }
+  .answer blockquote { margin: 16px 0 0; padding: 2px 0 2px 16px; border-left: 2px solid var(--text-3); color: var(--text-2); }
+  .answer blockquote > :first-child { margin-top: 0; }
+  /* Callouts: GitHub's "> [!NOTE]" etc. */
+  .answer blockquote.callout { padding: 10px 14px; background: var(--surface); border-radius: 0 10px 10px 0; color: var(--text); }
+  .answer blockquote.callout .callout-label { display: block; margin-bottom: 2px; font: 600 0.75rem/1.4 var(--sans); color: var(--accent-text); }
+  .answer blockquote.callout[data-kind="warning"], .answer blockquote.callout[data-kind="caution"] { border-left-color: var(--warn); }
+  .answer blockquote.callout[data-kind="warning"] .callout-label, .answer blockquote.callout[data-kind="caution"] .callout-label { color: var(--warn); }
+  /* Task lists ("- [x] done") */
+  .answer li:has(> .task)::before, .answer li:has(> p > .task)::before { display: none; }
+  .answer li:has(> .task), .answer li:has(> p > .task) { padding-left: 26px; }
+  .answer .task {
+    position: absolute; left: 0; top: 0.3em; width: 1em; height: 1em; border: 1.5px solid var(--text-3); border-radius: 4px;
+  }
+  .answer .task.done { background: var(--accent); border-color: var(--accent); }
+  .answer .task.done::after {
+    content: ""; position: absolute; left: 0.3em; top: 0.08em; width: 0.25em; height: 0.5em;
+    border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .answer img { max-width: 100%; max-height: 32rem; border-radius: 8px; vertical-align: top; }
+  .answer img.data-img { cursor: zoom-in; }
+  /* An image or file in a paragraph's place */
+  .answer > :is(img, .img-link) { display: block; width: fit-content; margin-top: 12px; }
+  .answer > :is(.file-chip, button.img-ph, .media-pic, .media-made) { margin-top: 12px; }
+  /* A picture, sound or video the model made: its buttons under it, in line with its edge as the icons' own padding allows */
+  .media-pic img { display: block; }
+  .media-made > :is(audio, video) { display: block; width: 100%; max-width: 30rem; }
+  .media-made > video { border-radius: 10px; }
+  .media-made > .media-card { margin-top: 0; }
+  .media-acts { display: flex; margin: 4px 0 0 -6px; }
+  .media-acts .icon-btn:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; }
+  .answer .img-link { display: inline-block; max-width: 100%; }
+  .answer a:not([href]) { color: inherit; text-decoration: none; }
+  /* An image that can't load here (not https): a quiet link-sized chip that opens it in the browser */
+  .answer .img-ph {
+    display: inline-block; max-width: 100%; padding: 2px 10px; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 0.8125rem/1.6 var(--sans); color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; text-decoration: none;
+  }
+  .answer a.img-ph:hover { color: var(--text); background: var(--hover); }
+  /* A web image before it is clicked: a box with its alt text and host; nothing is fetched until the click */
+  .answer button.img-ph {
+    display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; width: min(100%, 24rem);
+    min-height: 4.5rem; margin-bottom: 6px; padding: 12px 16px; text-align: left; line-height: 1.4; border-style: dashed; border-radius: 10px; cursor: pointer; white-space: normal;
+  }
+  .answer button.img-ph svg { grid-row: span 2; color: var(--text-3); }
+  .answer button.img-ph:hover { color: var(--text); background: var(--hover); border-color: var(--text-3); }
+  .ph-alt { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-host { font-size: 0.75rem; color: var(--text-3); }
+  /* A file in the answer (data: link, or one the model made): a chip that saves it */
+  .answer .file-chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 12px 2px 10px; vertical-align: bottom;
+    font: 0.8125rem/1.6 var(--sans); color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .answer button.file-chip { cursor: pointer; }
+  .answer button.file-chip:hover { color: var(--text); background: var(--hover); }
+  .file-chip svg { flex: none; color: var(--text-3); }
+  .fc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fc-size { flex: none; color: var(--text-3); }
+  /* YouTube / Vimeo / video and audio links: a card that becomes the player when clicked */
+  .media-card {
+    display: flex; max-width: 30rem; margin-top: 12px; overflow: hidden; font-family: var(--sans); font-weight: 500;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  }
+  li > .media-card { margin-top: 8px; }
+  li > .media-card:first-child { margin-top: 0; }
+  .answer ul > li:has(> .media-card:only-child) { padding-left: 0; }
+  .answer ul > li:has(> .media-card:only-child)::before { display: none; }
+  .mc-play, .mc-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; font: inherit; color: var(--text); text-align: left; background: none; border: 0; }
+  .mc-play { cursor: pointer; }
+  .mc-play:hover, .mc-open:hover { background: var(--hover); }
+  .mc-icon { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--surface-2); color: var(--accent-text); }
+  .mc-text { display: flex; flex-direction: column; min-width: 0; }
+  .mc-title { font-size: 0.875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mc-host { font-size: 0.75rem; color: var(--text-3); }
+  .mc-open { display: grid; place-items: center; flex: none; padding: 0 14px; color: var(--text-3); }
+  .mc-open:hover { color: var(--accent-text); }
+  .media-card.playing:not([data-kind="audio"]) { max-width: none; }
+  .media-card.playing .mc-open { display: none; }
+  .media-card iframe, .media-card video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+  .media-card audio { display: block; width: 100%; }
+  /* An image shown larger (a click on an embedded image) */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px;
+    background: var(--composer); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); cursor: zoom-out;
+  }
+  .lightbox img { max-width: 100%; max-height: calc(100% - 3rem); object-fit: contain; border-radius: 8px; }
+  .lb-bar { display: flex; gap: 6px; }
+  /* Math (KaTeX); its source in mono until KaTeX has loaded */
+  .answer .math:not(.tex) { font-family: var(--mono); font-size: 0.88em; color: var(--text-2); }
+  .answer .math.display { display: block; margin-top: 14px; overflow-x: auto; overflow-y: hidden; text-align: center; }
+  .answer .katex-display { margin: 0; }
+  /* Footnotes: the mark, and the notes (a rule above the first) */
+  .answer .fn-ref { padding: 0 1px; font: 600 0.7em/1 var(--sans); color: var(--accent-text); cursor: pointer; }
+  .answer .footnote { margin-top: 6px; font-size: 0.875em; color: var(--text-2); }
+  .answer :not(.footnote) + .footnote { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .answer .fn-label { margin-right: 4px; font: 600 0.8em var(--sans); color: var(--accent-text); }
+  .answer details { margin-top: 12px; }
+  .answer summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  .answer summary::marker { color: var(--text-3); }
+  .answer kbd {
+    padding: 0.05em 0.45em; font: 0.82em var(--mono); color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px;
+  }
+  .answer mark { padding: 0 2px; color: var(--text); background: var(--accent-soft); border-radius: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .answer table, .answer .code, .answer .diagram { font-family: var(--sans); }
+  .answer table:not(.openui-table), .answer .code, .answer .diagram { font-weight: 500; }   /* not prose; OpenUI's table keeps its own weight */
+  .answer hr { border: 0; border-top: 1px solid var(--border); margin: 32px 0; }
+  .answer :not(pre) > code {
+    font-family: var(--mono); font-size: 0.88em; font-weight: 500; background: var(--surface-2);
+    padding: 0.12em 0.4em; border-radius: 5px; color: var(--text);
+  }
+  /* Wide tables scroll sideways in their own box, long ones inside it under a header row that stays */
+  .table-wrap { overflow: auto; max-height: 30rem; margin-top: 16px; }
+  .answer table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.875rem; }
+  .answer th {
+    position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 600; color: var(--text); white-space: nowrap;
+    background: var(--bg); border-bottom: 1px solid var(--text-3); padding: 8px 12px 8px 0;
+  }
+  html.panel .answer th { background: var(--composer); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  .answer td { min-width: 4rem; border-bottom: 1px solid var(--border); padding: 8px 12px 8px 0; vertical-align: top; }
+
+  .code { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; font-size: 0.75rem; color: var(--text-3); border-bottom: 1px solid var(--border); }
+  .code-head .tools { display: flex; gap: 12px; }
+  /* ```svg as its image; ```html previewed in a sandboxed frame (on a dark page its canvas is the browser's opaque one) */
+  .code .svg-view { display: block; max-width: 100%; max-height: 24rem; margin: 0 auto; padding: 16px; border-radius: 0; }
+  .code .html-view { display: block; width: 100%; height: 20rem; border: 0; resize: vertical; }
+  /* After the views: same specificity, so the later rule wins and Code hides the image or preview */
+  .code > [hidden] { display: none; }
+  .code-head button { font: inherit; color: var(--text-3); background: none; border: 0; cursor: pointer; padding: 0 4px; margin-right: -4px; }
+  .code-head button:hover { color: var(--accent-text); }
+  .code pre { margin: 0; padding: 12px 16px; overflow-x: auto; }
+  .code pre code { display: block; font-family: var(--mono); font-size: 0.8125rem; line-height: 1.55; color: var(--text-2); background: transparent; padding: 0; }
+  /* Syntax colours: few and quiet, everything else plain code (t2) */
+  .hljs-keyword, .hljs-literal, .hljs-selector-tag, .hljs-doctag, .hljs-deletion { color: var(--text); font-weight: 600; }
+  .hljs-title, .hljs-section, .hljs-attr, .hljs-selector-class, .hljs-selector-id, .hljs-name { color: var(--code-fn); }
+  .hljs-string, .hljs-regexp, .hljs-symbol, .hljs-template-tag, .hljs-addition { color: var(--code-str); }
+  .hljs-comment, .hljs-quote, .hljs-meta { color: var(--text-3); }
+  .hljs-comment, .hljs-quote { font-style: italic; }
+  .hljs-strong { font-weight: 650; }
+  .hljs-emphasis { font-style: italic; }
+  code { font-variant-ligatures: none; }  /* show => and !== as typed, not as arrow glyphs */
+  .diagram { margin-top: 16px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; text-align: center; }
+
+  /* A citation: the site's name in t1, underlined at 30 % (full on hover); in an OpenUI answer a link with a title
+     (qs-page.js ouCite) */
+  a.cite, .answer .ou a[title] {
+    display: inline-block; margin-left: 6px; font-family: var(--sans); font-weight: 600; color: var(--text); font-size: 0.75rem; line-height: 1.6;
+    text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 30%, transparent); text-underline-offset: 3px;
+    vertical-align: 1px; white-space: nowrap;
+  }
+  a.cite:hover, .answer .ou a[title]:hover { color: var(--text); text-decoration-color: var(--text); }
+
+  .turn { margin-top: 2.125rem; }
+  .turn .prompt-row { margin-top: 0; }
+  .turn-meta { margin-top: 20px; font-size: 0.75rem; color: var(--text-3); }
+
+  .composer-wrap { position: sticky; bottom: 0; z-index: 1; margin-top: 14px; padding: 12px 0; }
+  /* Laid out as the prompt bar (overlay.slint; at the panel's 640 px and text size M, 1rem = 16 px): 40 px, corners at
+     20 px, text 14 px 18 px in, paperclip 32 px and send 24 px at the bottom right, 4 px apart */
+  .composer {
+    display: flex; align-items: flex-end; gap: 0.25rem; min-height: 2.5rem; padding: 0 0.25rem 0 1.125rem;
+    background: var(--field); border: 0; border-radius: 1.25rem;
+    -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+  }
+  /* In the panel: the bar's fill (8 %, 10 % hover, 12 % focused, no border) under --bar-lift (dark: the question bubble's
+     fill, so it reads as light as the bubble; light: none, the bar alone matches it), over the glass's tint so it stays
+     opaque (a blur over the transparent page still let text scrolled under it show through) */
+  html.panel .composer {
+    --bar: var(--surface-2);
+    background: linear-gradient(var(--bar-lift), var(--bar-lift)), linear-gradient(var(--bar), var(--bar)) var(--ring);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  html.panel .composer:hover { --bar: var(--bar-hover); }
+  html.panel .composer:focus-within { --bar: var(--bar-focus); }
+  .composer textarea {
+    flex: 1; min-width: 0; height: 1.25rem; max-height: 12.5rem; margin: 0.625rem 0; padding: 0; resize: none;
+    border: 0; outline: none; background: none; color: var(--text);
+    font: 500 0.875rem/1.25rem var(--sans);
+  }
+  .composer textarea::placeholder { color: var(--placeholder); }
+  .composer textarea::selection { background: var(--accent-soft); }
+  .composer > button {
+    flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: 0.25rem 0; padding: 0;
+    border: 0; border-radius: 50%; cursor: pointer;
+    transition: background .16s, transform .12s ease-out;
+  }
+  .composer > button:active:enabled { transform: scale(0.9); }
+  /* Send (and Stop): 24 px, centred on the bar's round end (8 px from the edge) */
+  .composer > .send { width: 1.5rem; height: 1.5rem; margin: 0.5rem 0.25rem 0.5rem 0; background: var(--accent); color: var(--on-accent); }
+  .composer > .send:hover:enabled { background: var(--accent-hover); }
+  .composer > .send:active:enabled { background: var(--accent-press); }
+  /* Empty or waiting: still the accent (it's the one action here), just not pressable */
+  .composer > .send:disabled { background: var(--accent); cursor: default; transform: none; }
+  /* The paperclip: a quiet round button, as the prompt bar's */
+  .composer > .attach { background: none; color: var(--text); }
+  .composer > .attach svg { width: 1rem; height: 1rem; stroke-width: 1.5; }
+  .composer > .attach:hover:enabled { background: var(--hover); }
+  .composer > .attach:disabled { opacity: .4; cursor: default; }
+  /* A problem (too many files, the mic): a warning triangle beside the paperclip, its words in its tooltip */
+  .composer > .fail { background: none; color: var(--warn); cursor: help; }
+  .composer > .fail[hidden] { display: none; }
+  .composer > .fail svg { width: 1rem; height: 1rem; }
+  .composer > .fail:hover { background: var(--hover); }
+  .composer > button:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; }
+  /* Files for the next question (picked, pasted or dropped): chips on a row of their own over the text, inside the bar */
+  .composer { flex-wrap: wrap; }
+  .composer .attached { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 6px; padding: 0.75rem 0.5rem 0 0; }
+  .composer .attached[hidden] { display: none; }
+  .attached .chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 3px 2px 10px;
+    font-size: 0.8125rem; color: var(--text-2); background: var(--surface-2); border-radius: 999px;
+  }
+  .attached .chip svg { flex: none; color: var(--text-3); }
+  .attached .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .attached .sz { flex: none; color: var(--text-3); }
+  .attached .x { display: grid; place-items: center; flex: none; width: 1.25rem; height: 1.25rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-3); cursor: pointer; }
+  .attached .x:hover { color: var(--text); background: var(--hover); }
+  .attached .x:focus-visible { outline: 2px solid var(--text-3); outline-offset: 1px; }
+  /* A file dragged over the composer: the drop-target fill over its own */
+  .composer.drop { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); }
+  html.panel .composer.drop { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)), linear-gradient(var(--bar-lift), var(--bar-lift)), linear-gradient(var(--bar), var(--bar)); }
+  /* Voice input: empty, Send's place is the mic; with text a quiet mic sits
+     beside the paperclip; listening, Send's place is Stop and a waveform runs at the field's right end (flat dots when
+     silent). The words still being heard stand dimmer after the caret: the mirror draws the field's text while the field's
+     own is transparent. Three dots after them: the model is still loading (the mic records); one: catching up */
+  .composer { position: relative; }
+  .composer > .mic { background: none; color: var(--text); }
+  .composer > .mic[hidden] { display: none; }
+  .composer > .mic svg { width: 1rem; height: 1rem; }
+  .composer > .mic:hover:enabled { background: var(--hover); }
+  .composer > .send svg[width="14"] { width: 0.875rem; height: 0.875rem; }
+  .composer > :is(.send, .mic).warn { background: none; color: var(--warn); }
+  .composer > :is(.send, .mic).bad { background: none; color: var(--danger); }
+  .composer > :is(.send, .mic):is(.warn, .bad):is(:hover, :active):enabled { background: var(--hover); }
+  .composer.heard textarea { color: transparent; caret-color: var(--text); }
+  .composer .vmirror { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word;
+    font: 500 0.875rem/1.25rem var(--sans); color: var(--text); }
+  .composer .vmirror[hidden] { display: none; }
+  .composer textarea { position: relative; z-index: 1; }
+  .vmirror .pt { color: color-mix(in srgb, var(--text) 60%, transparent); }
+  .vmirror .vind { display: inline-block; position: relative; width: 0; height: 1.25rem; vertical-align: top; }
+  .vind.dots i { position: absolute; top: calc(50% - 2px); left: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); animation: vdot 1.2s ease-in-out infinite; }
+  .vind.dots i:nth-child(2) { left: 14px; animation-delay: .2s; } .vind.dots i:nth-child(3) { left: 22px; animation-delay: .4s; }
+  .vind.behind::before { content: ""; position: absolute; top: calc(50% - 3px); left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: vdot 1.2s ease-in-out infinite; }
+  @keyframes vdot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+  .composer .vwave { display: none; flex: none; align-items: center; gap: 2px; height: 2.5rem; margin: 0 0.375rem 0 0.625rem; }
+  .composer.listening .vwave { display: flex; }
+  .vwave i { width: 2px; height: 1.25rem; border-radius: 1px; background: var(--text-3); transform: scaleY(.1); transition: transform 90ms linear; }
+  .vwave i:nth-last-child(-n+3) { background: var(--text); }
+  /* The microphone menu is the shared list (lib/menu.css, settings' one copy): its tokens, on this page's own */
+  :root {
+    --t1: var(--text); --t3: var(--text-3); --sel: var(--hover); --line-soft: var(--border); --focus: var(--text-3);
+    --pop: linear-gradient(var(--composer), var(--composer)) var(--ring); --pop-shadow: 0 0 0 .5px var(--border), 0 18px 44px var(--composer-shadow);
+    --r2: 8px; --r4: 12px; --rf: 999px; --font: var(--sans);
+    --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-exit: cubic-bezier(.3, 0, .8, .15); --d-in: 90ms; --d-out: 220ms; --d-pop: 160ms; --d-pop-x: 110ms; --d-spring: 510ms;
+    --spring: linear(0, .029, .101, .201, .314, .43, .542, .646, .737, .816, .881, .933, .973, 1.002, 1.023, 1.036, 1.043, 1.046, 1.045, 1.042, 1.038, 1.033, 1.028, 1.023, 1.018, 1.013, 1.009, 1.006, 1);
+  }
+  /* Back to the end once the reader scrolled up (End does the same); qs-page.js keeps it above the composer */
+  .to-end {
+    position: fixed; left: 50%; bottom: 16px; z-index: 2; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0;
+    border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; box-shadow: 0 4px 14px var(--composer-shadow);
+    opacity: 0; visibility: hidden; transform: translate(-50%, 6px);
+    transition: opacity .16s ease-out, transform .16s ease-out, background .16s, visibility 0s .16s;
+  }
+  .to-end.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .16s ease-out, transform .16s ease-out, background .16s; }
+  .to-end:hover { background: var(--accent-hover); }
+  .to-end:active { background: var(--accent-press); transform: translate(-50%, 0) scale(0.9); }
+  .to-end:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; }
+  html.panel:not(.shown) .to-end { visibility: hidden; }
+
+  .note .retry { margin-left: 6px; }
+  .more { display: block; margin: 14px auto 0; }
+  .icon-btn[hidden] { display: none; }
+  .note { margin-top: 20px; padding: 10px 14px; border-left: 2px solid var(--text-3); color: var(--text-2); font-size: 0.875rem; }
+  .note.quiet { margin-top: 12px; padding: 0; border-left: 0; color: var(--text-3); font-size: 0.75rem; }
+
+  .filter {
+    width: 100%; margin-top: 28px; padding: 10px 14px; font: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; outline: none;
+  }
+  .filter:focus { border-color: var(--text-3); }
+  .entries { list-style: none; margin: 16px 0 0; padding: 0; }
+  .entries li {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .entries li.gone { opacity: 0; transition: opacity .18s ease-out; }
+  .entries a { text-decoration: none; color: var(--text); font-size: 1rem; overflow-wrap: anywhere; }
+  .entries a:hover { color: var(--accent-text); }
+  .entries .sum {
+    font-size: 0.875rem; line-height: 1.45; color: var(--text-2); margin-top: 2px; grid-column: 1; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .entries .meta { font-size: 0.75rem; color: var(--text-3); margin-top: 2px; grid-column: 1; }
+  .entries .del { grid-row: 1 / span 3; grid-column: 2; opacity: 0; }
+  .entries li:hover .del, .entries .del:focus-visible { opacity: 1; }
+  .empty { margin-top: 20px; font-size: 0.875rem; color: var(--text-3); }
+  /* Bare buttons: no fill, t2, t1 and the hover fill when hovered; an icon alone is a 28 px square */
+  .icon-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; font: inherit; font-size: 0.75rem; font-weight: 600; line-height: 1.35;
+    color: var(--text-2); background: none; border: 0; border-radius: 8px; cursor: pointer;
+  }
+  .icon-btn.del, .media-acts .icon-btn { justify-content: center; width: 28px; height: 28px; padding: 0; }
+  .icon-btn:hover { color: var(--text); background: var(--hover); }
+  .icon-btn.done { color: var(--accent-text); }
+  .icon-btn.danger:hover { color: var(--accent-text); }
+  .icon-btn svg { flex: none; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; margin: 12px 0 0 -8px; }
+  .actions .turn-meta { margin: 0; padding: 0 8px; }
+  /* History's title row: the title, its count, Clear all at the right */
+  .h-head { display: flex; align-items: baseline; gap: 12px; }
+  .h-head h1 { margin-top: 0; }
+  .h-head .count { font-size: 0.8125rem; color: var(--text-3); }
+  .h-head .clear { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; color: var(--text-2); }
+  .h-head .clear .icon-btn { font-size: inherit; padding: 2px 6px; }
+  .h-head .clear .yes { color: var(--on-accent); background: var(--accent); }
+  .h-head .clear .yes:hover { background: var(--accent-hover); color: var(--on-accent); }
+
+  /* Panel mode: inside Rondell's acrylic answer panel, whose header has the title, History and close */
+  /* --ring: the acrylic's tint (tokens.slint Ink.panel-ring, light-panel-ring), cutting the favicon dots apart (and under the composer); --bar-hover / --bar-focus: the
+     composer's fill hovered and focused (Settings' .ag-bar); --bar-lift: the bubble's fill over it (dark only) */
+  html.panel { --surface: #ffffff0d; --surface-2: #ffffff14; --border: #ffffff26; --hover: #ffffff24; --ring: #121212; --bar-hover: #ffffff1a; --bar-focus: #ffffff1f; --bar-lift: var(--accent-soft); font-size: clamp(calc(13px * var(--fs)), calc(2.5vw * var(--fs)), calc(22px * var(--fs))); }
+  html.panel[data-theme="light"] { --surface: #0000000a; --surface-2: #00000010; --border: #0000001f; --hover: #0000001a; --ring: #f3f1ec; --bar-hover: #00000014; --bar-focus: #00000018; --bar-lift: transparent; }
+  html.panel main { max-width: none; }
+  html.sized main { min-height: 100vh; display: flex; flex-direction: column; }
+  html.sized main > * { flex: none; }
+  html.sized .composer-wrap { margin-top: auto; }
+  .grip { position: fixed; z-index: 5; }
+  .grip.l { left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+  .grip.r { right: 0; top: 0; bottom: 0; width: 4px; cursor: ew-resize; }
+  .grip.b { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+  .grip.bl { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+  .grip.br { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+  html.panel body { background: transparent; }
+  /* The panel's glass grows over 420 ms (comp.rs grow): qs-page.js uncovers the page's new bottom on the same curve */
+  html.panel body { transition: clip-path 0.42s cubic-bezier(0.25, 0.85, 0.3, 1); }
+  /* Settings → Chat panel (panel.view): simple keeps the model row and sources, the stats go; minimal shows the questions
+     and answers alone (a browser's top row stays, it's the way to History) */
+  html:is([data-view="simple"], [data-view="minimal"]) :is(.eyebrow > :not(a, .clear, .badge), .turn-meta) { display: none; }
+  html[data-view="minimal"] :is(.model-row, .sources-btn, .sources-panel) { display: none; }
+  html[data-view="minimal"] .body > .answer { margin-top: 1rem; }
+  /* Keep scrollbar room so its appearing can't change the width (and so the height) */
+  html.panel { scrollbar-gutter: stable; }
+  html.panel main { padding-top: 10px; padding-bottom: 28px; }
+  html.panel .prompt-row { margin-top: 0; }
+  html.panel main:has(.composer-wrap) { padding-bottom: 0; }
+  html.panel main { opacity: 0; transform: translateY(8px); transition: opacity 0.24s ease-out, transform 0.36s cubic-bezier(0.16, 1, 0.3, 1); }
+  html.panel.shown main { opacity: 1; transform: none; }
+  html.panel ::-webkit-scrollbar { width: 10px; }
+  html.panel ::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 5px; border: 3px solid transparent; background-clip: padding-box; }
+
+  @media (max-width: 600px) {
+    main { padding-top: 40px; }
+    .prompt, details.context, .files { max-width: 100%; }
+  }
+  /* Settings' Reduce motion (html.calm: panel.rs fills __QS_CALM__, qsLook switches it): no blinking or sliding, the
+     caret stays still. The status keeps its shimmer */
+  html.calm .answer.streaming > :last-child::after, html.calm .answer.streaming > .fresh { animation: none; }
+  html.calm.panel main, html.calm .entries li.gone, html.calm .composer > button, html.calm .to-end, html.calm .to-end.on { transition: none; }
+  html.calm.panel main { transform: none; }
+  html.calm .vind.dots i, html.calm .vind.behind::before { animation: none; opacity: .6; }
+  html.calm .vwave i { transition: none; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script type="application/json" id="qs-data">__QS_DATA__</script>
+<script src="../lib/marked.umd.js" defer></script>
+<script src="../lib/purify.min.js" defer></script>
+<script src="../lib/highlight.min.js" defer></script>
+<script src="../lib/menu.js" defer></script>
+<script src="../lib/qs-page.js" defer></script>
+</body>
+</html>

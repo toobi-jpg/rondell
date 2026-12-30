@@ -1,0 +1,65 @@
+{
+  "about": "What looks like a pasted key, judged alike by the page (the field warning, share/export) and the engine (settings.rs export/import): tests/fixtures/key-shapes.json \"rule\". `found` lists the key-shaped values in order; `stripped` is the text with each removed.",
+  "rule": "Tokens are maximal runs of A-Z a-z 0-9 _ - (a JWT also takes its two dots). A token is key-shaped when: (1) it starts with sk-, sk_live_, sk_test_, rk_live_, xai-, gsk_, hf_, nvapi-, fw_, r8_, pplx-, ghp_, gho_, ghu_, ghs_, ghr_, github_pat_, glpat-, xoxb-, xoxp-, xoxa-, xoxs-, xapp-, tgp_v1_ or AIza and at least 16 characters follow the prefix; (2) it is a JWT: eyJ then 10+, a dot, 10+, a dot, 10+; (3) it is 20+ long and holds an uppercase letter, a lowercase letter and a digit; (4) it is 32+ long, has no uppercase letter, holds a digit and a letter, and is not only hex digits and dashes; (5) it follows `Bearer ` (any case, one or more spaces) and is 20+ long; (6) it is AKIA or ASIA then exactly 16 of A-Z 0-9 (an AWS access key: the whole token 20 long); (7) it is 32+ hex digits (any case) and the text right before it ends with a secret name (tests/fixtures/api-call.json's word rule) assigned: `NAME=`, `NAME:` or `\"NAME\": \"` (spaces or tabs around the = or :, the quotes optional), or `-NAME ` / `--NAME ` (an option and spaces), NAME being the run of A-Z a-z 0-9 _ - right before (after an option's dashes). Bare hex (a git SHA in a URL, `sha=…`, `keywords=…`) is never key-shaped. Hex-only tokens, UUIDs, slugs, references like {key.github} and {s1.text} are never key-shaped.",
+  "cases": [
+    { "text": "", "found": [], "stripped": "" },
+    { "text": "plain words and {selection}", "found": [], "stripped": "plain words and {selection}" },
+    { "text": "--key sk-proj-abcdefghijklmnop1234 --v", "found": ["sk-proj-abcdefghijklmnop1234"], "stripped": "--key  --v" },
+    { "text": "x-api-key: sk-ant-api03-abcdefghijklmnopqr", "found": ["sk-ant-api03-abcdefghijklmnopqr"], "stripped": "x-api-key: " },
+    { "text": "token=ghp_abcdefghijklmnopqrstuvwxyz0123456789", "found": ["ghp_abcdefghijklmnopqrstuvwxyz0123456789"], "stripped": "token=" },
+    { "text": "github_pat_11ABCDEFG0123456789_abcdefghijklmnop", "found": ["github_pat_11ABCDEFG0123456789_abcdefghijklmnop"], "stripped": "" },
+    { "text": "?key=AIzaSyA1234567890abcdefghijklmnopqrstu&q=1", "found": ["AIzaSyA1234567890abcdefghijklmnopqrstu"], "stripped": "?key=&q=1" },
+    { "text": "xoxb-made-up-abcdefghijklmnop", "found": ["xoxb-made-up-abcdefghijklmnop"], "stripped": "" },
+    { "text": "Authorization: Bearer abcdefghijklmnopqrstuvwxyz.012", "found": ["abcdefghijklmnopqrstuvwxyz"], "stripped": "Authorization: Bearer .012" },
+    { "text": "Authorization: Bearer short", "found": [], "stripped": "Authorization: Bearer short" },
+    { "text": "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop done", "found": ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop"], "stripped": "jwt  done" },
+    { "text": "https://hooks.slack.com/services/T0AB12CD3/B0EF45GH6/AbCdEfGhIjKlMnOpQrSt12", "found": ["AbCdEfGhIjKlMnOpQrSt12"], "stripped": "https://hooks.slack.com/services/T0AB12CD3/B0EF45GH6/" },
+    { "text": "id 3f2b8c1e-9d4a-4b6f-8e2a-1c5d7f9b0a3e sha 9fceb02d0ae598e95dc970b74767f19372d61af8", "found": [], "stripped": "id 3f2b8c1e-9d4a-4b6f-8e2a-1c5d7f9b0a3e sha 9fceb02d0ae598e95dc970b74767f19372d61af8" },
+    { "text": "my-very-long-article-title-2024 and C:\\Users\\Ada\\Documents\\Report2024Final.docx", "found": [], "stripped": "my-very-long-article-title-2024 and C:\\Users\\Ada\\Documents\\Report2024Final.docx" },
+    { "text": "lower k9x8w7v6u5t4s3r2q1p0onmlkjihgfedcbaz end", "found": ["k9x8w7v6u5t4s3r2q1p0onmlkjihgfedcbaz"], "stripped": "lower  end" },
+    { "text": "{key.github} and {s2.data_items_0_name}", "found": [], "stripped": "{key.github} and {s2.data_items_0_name}" },
+    { "text": "sk-short and AIzaShort", "found": [], "stripped": "sk-short and AIzaShort" },
+    { "text": "aws_access_key_id=AKIAIOSFODNN7EXAMPLE", "found": ["AKIAIOSFODNN7EXAMPLE"], "stripped": "aws_access_key_id=" },
+    { "text": "ASIAIOSFODNN7EXAMPLE x", "found": ["ASIAIOSFODNN7EXAMPLE"], "stripped": " x" },
+    { "text": "AKIA short AKIAABC AKIAIOSFODNN7EXAMPLEX", "found": [], "stripped": "AKIA short AKIAABC AKIAIOSFODNN7EXAMPLEX" },
+    { "text": "appid=0123456789abcdef0123456789abcdef&q=1", "found": ["0123456789abcdef0123456789abcdef"], "stripped": "appid=&q=1" },
+    { "text": "--api-key 0123456789abcdef0123456789abcdef --v", "found": ["0123456789abcdef0123456789abcdef"], "stripped": "--api-key  --v" },
+    { "text": "{\"secret\": \"0123456789ABCDEF0123456789ABCDEF\"}", "found": ["0123456789ABCDEF0123456789ABCDEF"], "stripped": "{\"secret\": \"\"}" },
+    { "text": "X-Api-Key: 0123456789abcdef0123456789abcdef", "found": ["0123456789abcdef0123456789abcdef"], "stripped": "X-Api-Key: " },
+    { "text": "https://github.com/a/b/commit/9fceb02d0ae598e95dc970b74767f19372d61af8 sha=9fceb02d0ae598e95dc970b74767f19372d61af8 keywords=0123456789abcdef0123456789abcdef", "found": [], "stripped": "https://github.com/a/b/commit/9fceb02d0ae598e95dc970b74767f19372d61af8 sha=9fceb02d0ae598e95dc970b74767f19372d61af8 keywords=0123456789abcdef0123456789abcdef" }
+  ],
+  "library": {
+    "about": "Export and import drop key-shaped values from every pill list: rings[].pills[], library.pills[] and library.rings[].pills[]. `in` is the settings, `out` the same settings after stripping.",
+    "in": {
+      "rings": [{ "id": "r1", "pills": [{ "id": "p1", "steps": [{ "type": "run", "id": "s1", "command": "tool.exe", "args": "--key sk-proj-abcdefghijklmnop1234 --v" }] }] }],
+      "library": {
+        "pills": [{ "id": "p2", "steps": [{ "type": "run", "id": "s1", "command": "tool.exe", "args": "--key sk-proj-abcdefghijklmnop1234 --v" }] }],
+        "rings": [{ "id": "r2", "pills": [{ "id": "p3", "steps": [{ "type": "if", "yesSteps": [{ "type": "note", "id": "s2", "what": "token ghp_abcdefghijklmnopqrstuvwxyz0123456789 {key.github}" }] }] }] }]
+      }
+    },
+    "out": {
+      "rings": [{ "id": "r1", "pills": [{ "id": "p1", "steps": [{ "type": "run", "id": "s1", "command": "tool.exe", "args": "--key  --v" }] }] }],
+      "library": {
+        "pills": [{ "id": "p2", "steps": [{ "type": "run", "id": "s1", "command": "tool.exe", "args": "--key  --v" }] }],
+        "rings": [{ "id": "r2", "pills": [{ "id": "p3", "steps": [{ "type": "if", "yesSteps": [{ "type": "note", "id": "s2", "what": "token  {key.github}" }] }] }] }]
+      }
+    }
+  },
+  "storeRule":"Named keys (settings `apiKeys`, store.rs normalize and state.js normalize): a name is lowercased, each run of characters outside a-z 0-9 _ becomes one _, trimmed of _, cut to 32; one that is empty, starts with a digit, is a provider's id or repeats an earlier name drops its entry. A host is lowercased with its scheme, path, query and port cut off. `key` (the DPAPI blob) is kept as it is; other fields are dropped.",
+  "store": {
+    "in": [
+      { "name": "GitHub", "host": "https://API.github.com/v3?x=1", "key": "b1", "plainKey": "never kept" },
+      { "name": "github", "host": "x.com", "key": "b2" },
+      { "name": "2fa", "host": "a.com", "key": "b6" },
+      { "name": "openai", "host": "api.openai.com", "key": "b3" },
+      { "name": " my key! ", "host": "", "key": "b4" },
+      { "name": "weather-1", "host": "api.openweathermap.org:443", "key": "b5" },
+      { "name": "", "host": "a.com", "key": "b7" }
+    ],
+    "out": [
+      { "name": "github", "host": "api.github.com", "key": "b1" },
+      { "name": "my_key", "host": "", "key": "b4" },
+      { "name": "weather_1", "host": "api.openweathermap.org", "key": "b5" }
+    ]
+  }
+}

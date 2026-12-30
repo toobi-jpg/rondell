@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "runtime": {
+    "name": "llama.cpp",
+    "tag": "b12008",
+    "file": "llama-b12008-bin-win-vulkan-x64.zip",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12008/llama-b12008-bin-win-vulkan-x64.zip",
+    "sha256": "8ebb14fe8ef435489fad1a8a168d7a3083359908cca509431cc3468e83058026",
+    "bytes": 37500841,
+    "license": "MIT",
+    "licenseUrl": "https://github.com/ggml-org/llama.cpp/blob/b12008/LICENSE"
+  },
+  "models": [
+    {
+      "id": "qwen3.5-4b",
+      "name": "Qwen3.5 4B",
+      "role": "general",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+      "minRamGb": 16,
+      "capabilities": { "vision": true, "thinking": true },
+      "server": { "ctx": 8192 },
+      "files": [
+        { "kind": "model", "name": "Qwen3.5-4B-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf", "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "bytes": 2740937888 },
+        { "kind": "mmproj", "name": "Qwen3.5-4B-mmproj-F16.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/mmproj-F16.gguf", "sha256": "cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864", "bytes": 672423616 }
+      ]
+    },
+    {
+      "id": "qwen3.5-2b",
+      "name": "Qwen3.5 2B",
+      "role": "general-light",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF",
+      "minRamGb": 8,
+      "capabilities": { "vision": true, "thinking": true },
+      "server": { "ctx": 8192 },
+      "files": [
+        { "kind": "model", "name": "Qwen3.5-2B-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf", "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "bytes": 1280835840 },
+        { "kind": "mmproj", "name": "Qwen3.5-2B-mmproj-F16.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf", "sha256": "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7", "bytes": 668227264 }
+      ]
+    },
+    {
+      "id": "qwen3.5-0.8b",
+      "name": "Qwen3.5 0.8B",
+      "role": "minimal",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF",
+      "minRamGb": 4,
+      "capabilities": { "vision": true, "thinking": true },
+      "server": { "ctx": 8192 },
+      "files": [
+        { "kind": "model", "name": "Qwen3.5-0.8B-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf", "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "bytes": 532517120 },
+        { "kind": "mmproj", "name": "Qwen3.5-0.8B-mmproj-F16.gguf", "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/mmproj-F16.gguf", "sha256": "56e4c6cfe73b0c82e3e82bc518d7591997e61d81f723fc41a586f4fa69ea2453", "bytes": 204987232 }
+      ]
+    },
+    {
+      "id": "multilingual-e5-small",
+      "name": "Multilingual E5 small",
+      "role": "embed",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/intfloat/multilingual-e5-small",
+      "source": "https://huggingface.co/TwinSunsLLC/multilingual-e5-small-gguf",
+      "note": "A community GGUF conversion of intfloat/multilingual-e5-small (there is no official one), checked with llama-server b11617 (--embedding --pooling mean) against the PyTorch model: cosine 0.994 or more on sample texts. cstr/multilingual-e5-small-GGUF doesn't load there (no token type count).",
+      "minRamGb": 4,
+      "capabilities": {},
+      "server": { "ctx": 512, "embedding": true, "pooling": "mean" },
+      "files": [
+        { "kind": "model", "name": "multilingual-e5-small-q8_0.gguf", "url": "https://huggingface.co/TwinSunsLLC/multilingual-e5-small-gguf/resolve/b6cac9615d4ecce28d7f22539b7322d695fc2886/multilingual-e5-small-q8_0.gguf", "sha256": "e011debc1208e31bf7b6aebee2d9fc8bd2ca11694a77ed66ac9d0c9d0a877c93", "bytes": 132439008 }
+      ]
+    },
+    {
+      "id": "bge-reranker-v2-m3",
+      "name": "BGE Reranker v2 M3",
+      "role": "rerank",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/BAAI/bge-reranker-v2-m3",
+      "source": "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF",
+      "note": "File search's reranker, downloaded with the embedding model (not a model of its own in Settings). At 30 candidates it puts clearly more of the right files first than the search without it. The GGUF has no pooling type, so the server is told (--pooling rank).",
+      "minRamGb": 4,
+      "capabilities": {},
+      "server": { "ctx": 16384, "rerank": true, "pooling": "rank" },
+      "files": [
+        { "kind": "model", "name": "bge-reranker-v2-m3-Q4_K_M.gguf", "url": "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/3093af03b1a635e67b084b1d8c03c5f5e020fd05/bge-reranker-v2-m3-Q4_K_M.gguf", "sha256": "e186a244ed455b4ab66ec64339ce7427a6ae13f5c0b5e544de96e50f0f8b3673", "bytes": 438376864 }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-asr-560ms",
+      "name": "Voice input",
+      "role": "voice",
+      "license": "OpenMDW-1.1",
+      "licenseUrl": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "source": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "note": "Speech to text: NVIDIA's streaming ASR in sherpa-onnx's int8 export, 560 ms chunks, run by its own runtime (sherpa-onnx's static-CRT build: no Visual C++ runtime needed), not llama-server.",
+      "minRamGb": 4,
+      "capabilities": {},
+      "runtime": {
+        "name": "sherpa-onnx",
+        "tag": "sherpa-onnx-1.13.8",
+        "file": "sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib.tar.bz2",
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MT-Release-no-tts-lib.tar.bz2",
+        "sha256": "a1253e665c4f236119c443c8932a8acfca32a546c78c05962d483c9a0eae21b7",
+        "bytes": 7536080,
+        "keep": ["sherpa-onnx-c-api.dll", "onnxruntime.dll", "onnxruntime_providers_shared.dll"],
+        "license": "Apache-2.0",
+        "licenseUrl": "https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.8/LICENSE"
+      },
+      "files": [
+        { "kind": "model", "name": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2", "sha256": "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a", "bytes": 475271763, "keep": ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"] }
+      ]
+    }
+  ]
+}

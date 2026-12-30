@@ -1,0 +1,621 @@
+{
+  "about": "Lane outcomes become steps (settings version 2 → 3): store.rs migrate_outcomes and settings/state.js migrateOutcomes both turn each `in` step list into `out`. Old defaults: if and Input yes or no: yes continue, no stop; an Ask AI with one yes/no question: show, show. stop → a stop step last in that lane; show → a Show a message step first in that lane (if / Input: its yesText/noText, default Yes/No; Ask AI: its answer {sN.qN}, {sN.decision} for a question from before ids, Yes/No without a step id); show-stop → both; continue → nothing. yes, no, yesText, noText go from every if, ask and ai (lanes or not; inactive lanes are migrated too; an empty lane stays) (a step on the 3rd level holds no lanes: its outcomes just go). Each case is one pill's steps (the pill's own list is the 1st level).",
+  "cases": [
+    {
+      "name": "if with no outcomes: no stops",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty"
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "noSteps": [
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "if carrying on both ways",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yes": "continue",
+          "no": "continue"
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty"
+        }
+      ]
+    },
+    {
+      "name": "if yes stop, no continue",
+      "in": [
+        {
+          "type": "if",
+          "test": "link",
+          "yes": "stop",
+          "no": "continue",
+          "yesSteps": [
+            {
+              "type": "copy"
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "link",
+          "yesSteps": [
+            {
+              "type": "copy"
+            },
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "if show with a message, show-stop without one",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yes": "show",
+          "yesText": "Hi {selection}",
+          "no": "show-stop",
+          "noText": "  ",
+          "noSteps": [
+            {
+              "type": "paste"
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "Hi {selection}"
+            }
+          ],
+          "noSteps": [
+            {
+              "type": "notify",
+              "text": "No"
+            },
+            {
+              "type": "paste"
+            },
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "if show-stop on yes keeps its lane between",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yes": "show-stop",
+          "yesText": "{s1.q3}",
+          "no": "continue",
+          "yesSteps": [
+            {
+              "type": "copy"
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "{s1.q3}"
+            },
+            {
+              "type": "copy"
+            },
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an unknown outcome reads as its default",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yes": "later",
+          "no": ""
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "noSteps": [
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input yes or no with its defaults",
+      "in": [
+        {
+          "type": "ask",
+          "mode": "yesno",
+          "question": "Go?"
+        }
+      ],
+      "out": [
+        {
+          "type": "ask",
+          "mode": "yesno",
+          "question": "Go?",
+          "noSteps": [
+            {
+              "type": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input yes or no showing yes",
+      "in": [
+        {
+          "type": "ask",
+          "mode": "yesno",
+          "yes": "show",
+          "no": "continue"
+        }
+      ],
+      "out": [
+        {
+          "type": "ask",
+          "mode": "yesno",
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "Yes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input pick one is left alone",
+      "in": [
+        {
+          "type": "ask",
+          "mode": "choose",
+          "options": [
+            "A",
+            "B"
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "ask",
+          "mode": "choose",
+          "options": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ask AI with one yes/no question: show, show (its answer, as Jev showed it)",
+      "in": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it code?",
+              "yes": "Code",
+              "no": ""
+            }
+          ],
+          "id": "s1"
+        }
+      ],
+      "out": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it code?",
+              "yes": "Code",
+              "no": ""
+            }
+          ],
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "{s1.q1}"
+            }
+          ],
+          "noSteps": [
+            {
+              "type": "notify",
+              "text": "{s1.q1}"
+            }
+          ],
+          "id": "s1"
+        }
+      ]
+    },
+    {
+      "name": "Ask AI with one yes/no question: show-stop and stop (its answer, never yesText)",
+      "in": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it a scam?"
+            }
+          ],
+          "yes": "show-stop",
+          "yesText": "Careful",
+          "no": "stop",
+          "id": "s1"
+        }
+      ],
+      "out": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it a scam?"
+            }
+          ],
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "{s1.q1}"
+            },
+            {
+              "type": "stop"
+            }
+          ],
+          "noSteps": [
+            {
+              "type": "stop"
+            }
+          ],
+          "id": "s1"
+        }
+      ]
+    },
+    {
+      "name": "Ask AI from before question ids answers as decision; without an id, Yes / No",
+      "in": [
+        {
+          "type": "ai",
+          "id": "s2",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "",
+              "kind": "yesno",
+              "text": "Is it code?"
+            }
+          ],
+          "no": "continue"
+        },
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it code?"
+            }
+          ],
+          "yes": "continue"
+        }
+      ],
+      "out": [
+        {
+          "type": "ai",
+          "id": "s2",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "",
+              "kind": "yesno",
+              "text": "Is it code?"
+            }
+          ],
+          "yesSteps": [
+            {
+              "type": "notify",
+              "text": "{s2.decision}"
+            }
+          ]
+        },
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "Is it code?"
+            }
+          ],
+          "noSteps": [
+            {
+              "type": "notify",
+              "text": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ask AI with two questions holds no lanes",
+      "in": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "A?"
+            },
+            {
+              "id": "q2",
+              "kind": "yesno",
+              "text": "B?"
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "A?"
+            },
+            {
+              "id": "q2",
+              "kind": "yesno",
+              "text": "B?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a writing Ask AI is left alone",
+      "in": [
+        {
+          "type": "ai",
+          "model": "haiku",
+          "message": "{selection}"
+        }
+      ],
+      "out": [
+        {
+          "type": "ai",
+          "model": "haiku",
+          "message": "{selection}"
+        }
+      ]
+    },
+    {
+      "name": "lanes inside lanes; a step on the 3rd level holds no lanes, so its outcomes just go",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "no": "continue",
+          "yesSteps": [
+            {
+              "type": "if",
+              "test": "link",
+              "yes": "continue",
+              "noSteps": [
+                {
+                  "type": "ask",
+                  "mode": "yesno",
+                  "no": "continue",
+                  "yes": "stop"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yesSteps": [
+            {
+              "type": "if",
+              "test": "link",
+              "noSteps": [
+                {
+                  "type": "ask",
+                  "mode": "yesno"
+                },
+                {
+                  "type": "stop"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "other steps are left alone",
+      "in": [
+        {
+          "type": "copy",
+          "text": "{result}"
+        },
+        {
+          "type": "notify",
+          "text": "Hi"
+        }
+      ],
+      "out": [
+        {
+          "type": "copy",
+          "text": "{result}"
+        },
+        {
+          "type": "notify",
+          "text": "Hi"
+        }
+      ]
+    },
+    {
+      "name": "outcome fields go from every if, Input and Ask AI, lanes or not; inactive lanes are migrated too",
+      "in": [
+        {
+          "type": "ask",
+          "mode": "choose",
+          "options": [
+            "A"
+          ],
+          "yes": "stop",
+          "no": "show",
+          "noText": "x"
+        },
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "A?"
+            },
+            {
+              "id": "q2",
+              "kind": "yesno",
+              "text": "B?"
+            }
+          ],
+          "yes": "stop",
+          "yesSteps": [
+            {
+              "type": "if",
+              "test": "empty"
+            }
+          ]
+        }
+      ],
+      "out": [
+        {
+          "type": "ask",
+          "mode": "choose",
+          "options": [
+            "A"
+          ]
+        },
+        {
+          "type": "ai",
+          "model": "jev",
+          "questions": [
+            {
+              "id": "q1",
+              "kind": "yesno",
+              "text": "A?"
+            },
+            {
+              "id": "q2",
+              "kind": "yesno",
+              "text": "B?"
+            }
+          ],
+          "yesSteps": [
+            {
+              "type": "if",
+              "test": "empty",
+              "noSteps": [
+                {
+                  "type": "stop"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an empty lane stays as it was",
+      "in": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yes": "continue",
+          "no": "continue",
+          "yesSteps": [],
+          "noSteps": []
+        }
+      ],
+      "out": [
+        {
+          "type": "if",
+          "test": "empty",
+          "yesSteps": [],
+          "noSteps": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+[{
+  "header": "Gemini Apps",
+  "title": "Prompted Plan a 3-day trip to Kyoto",
+  "time": "2025-03-10T09:31:00.000Z",
+  "products": ["Gemini Apps"],
+  "activityControls": ["Gemini Apps Activity"],
+  "safeHtmlItem": [{
+    "html": "<p>Here is a plan:</p><ol><li><strong>Day 1</strong>: temples</li><li>Day 2: <a href=\"https://example.com/arashiyama\">Arashiyama</a></li></ol><table><tr><th>Day</th><th>Area</th></tr><tr><td>1</td><td>Higashiyama</td></tr></table><pre><code class=\"language-python\">print(&quot;hi&quot;)\nx = 1 &lt; 2\n</code></pre><p>Enjoy <em>Kyoto</em>!</p>"
+  }]
+}, {
+  "header": "Gemini Apps",
+  "title": "Gave feedback: Good response",
+  "time": "2025-03-10T09:20:30.000Z",
+  "products": ["Gemini Apps"],
+  "activityControls": ["Gemini Apps Activity"]
+}, {
+  "header": "Gemini Apps",
+  "title": "Prompted What is the tallest mountain in Japan?",
+  "time": "2025-03-10T09:15:00.000Z",
+  "products": ["Gemini Apps"],
+  "activityControls": ["Gemini Apps Activity"],
+  "safeHtmlItem": [{ "html": "<p>Mount Fuji, at 3,776&nbsp;m.</p>" }]
+}, {
+  "header": "Gemini Apps",
+  "title": "Prompted Hola, ¿qué tal?",
+  "time": "2025-03-08T18:00:00.000Z",
+  "products": ["Gemini Apps"],
+  "activityControls": ["Gemini Apps Activity"],
+  "attachedFiles": ["photo.jpg"],
+  "safeHtmlItem": [{ "html": "<p>¡Muy bien!</p>" }]
+}]

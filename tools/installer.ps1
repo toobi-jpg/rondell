@@ -1,0 +1,88 @@
+# Builds this version and its installer with Velopack's vpk, into target\installer:
+#   RondellApp-win-Setup.exe          installs for one Windows user, into %LOCALAPPDATA%\RondellApp, without admin rights
+#   RondellApp-<version>-full.nupkg   the package that installed copies update themselves with (src/update.rs)
+#   releases.win.json                 the feed that names it; services.json's updateFeedUrl is the address of its folder
+#   notes.md                          the release's text: its part of CHANGELOG.md, and the installer's SHA-256
+#
+#   powershell -ExecutionPolicy Bypass -File tools/installer.ps1
+#
+# It needs what a build needs, and the .NET SDK, which gets vpk into target\ in the velopack crate's version. Nothing is
+# signed. docs/releasing.md says how a release is made.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$root = Split-Path -Parent $PSScriptRoot
+$packId = 'RondellApp' # never Rondell: uninstall deletes %LOCALAPPDATA%\<pack id> (N133)
+
+function Fail($text) { Write-Output "INSTALLER FAILED $text"; exit 1 }
+
+Push-Location $root
+try {
+    $meta = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+    if (-not $meta) { Fail 'cargo metadata (Cargo.lock needs the new version too: cargo check)' }
+    $version = $meta.packages[0].version
+    $target = $meta.target_directory
+
+    $part = [regex]::Match([IO.File]::ReadAllText("$root\CHANGELOG.md"), "(?ms)^## $([regex]::Escape($version)) \([^\r\n]*\)\r?\n(.*?)(?=^## |\z)")
+    if (-not $part.Success) { Fail "CHANGELOG.md has no part for $version" }
+
+    # The exe names its source files (a panic's place): without the folders of the PC that builds it
+    $env:CARGO_ENCODED_RUSTFLAGS = ("--remap-path-prefix=$env:USERPROFILE=~", "--remap-path-prefix=$root=.") -join [char]31
+    cargo build --release --locked
+    if ($LASTEXITCODE) { Fail 'cargo build' }
+    $exe = Join-Path $target 'release\rondell.exe'
+
+    # build.rs sees a services.json only from its next run on: an exe built before the file was there lacks its values,
+    # and would ship without updates
+    $online = $false
+    if (Test-Path services.json) {
+        $latin = [Text.Encoding]::GetEncoding(28591)
+        $built = $latin.GetString([IO.File]::ReadAllBytes($exe))
+        foreach ($p in (Get-Content -Raw -Encoding UTF8 services.json | ConvertFrom-Json).PSObject.Properties) {
+            $value = "$($p.Value)".Trim()
+            if ($value -and -not $built.Contains($latin.GetString([Text.Encoding]::UTF8.GetBytes($value)))) {
+                Fail "the exe lacks services.json's $($p.Name): touch build.rs and build again"
+            }
+            if ($value -and $p.Name -eq 'updateFeedUrl') { $online = $true }
+        }
+    }
+
+    # vpk writes the package that the crate reads: both in one version
+    $vpkVersion = [regex]::Match([IO.File]::ReadAllText("$root\Cargo.lock"), '(?m)^name = "velopack"\r?\nversion = "([^"]+)"').Groups[1].Value
+    $tools = Join-Path $target "vpk-$vpkVersion"
+    if (-not (Test-Path "$tools\vpk.exe")) {
+        dotnet tool install vpk --version $vpkVersion --tool-path $tools
+        if ($LASTEXITCODE) { Fail "vpk $vpkVersion couldn't be installed (it needs the .NET SDK)" }
+    }
+
+    # The app folder holds the exe and nothing else (N134). Each run starts with empty folders: no package of an earlier
+    # version, so no delta against it either
+    $pack = Join-Path $target 'installer-pack'
+    $out = Join-Path $target 'installer'
+    foreach ($dir in $pack, $out) {
+        if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+        New-Item -ItemType Directory $dir | Out-Null
+    }
+    Copy-Item $exe $pack
+    & "$tools\vpk.exe" -x --skip-updates pack -u $packId -v $version -p $pack -e rondell.exe -r win-x64 -c win `
+        --packTitle Rondell --packAuthors Rondell -i assets\rondell.ico --framework 'webview2,vcredist143-x64' --noPortable -o $out
+    $setup = Join-Path $out "$packId-win-Setup.exe"
+    if ($LASTEXITCODE -or -not (Test-Path $setup)) { Fail 'vpk pack' }
+
+    $sum = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
+    $notes = @"
+$($part.Groups[1].Value.Trim())
+
+Download ``$packId-win-Setup.exe`` and start it. Windows warns you, because the installer isn't signed: click **More info**, then **Run anyway**. The ``.nupkg`` and ``.json`` files are for Rondell's own updates.
+
+SHA-256 of ``$packId-win-Setup.exe``: ``$sum``
+"@
+    [IO.File]::WriteAllText("$out\notes.md", $notes.Replace("`r`n", "`n") + "`n")
+
+    $mb = [math]::Round((Get-Item $setup).Length / 1MB, 1).ToString([Globalization.CultureInfo]::InvariantCulture)
+    if (-not $online) { Write-Output "No updateFeedUrl in services.json: what this installs never updates itself" }
+    Write-Output "INSTALLER OK $version, $mb MB, SHA-256 $sum"
+    Write-Output $setup
+} finally {
+    $env:CARGO_ENCODED_RUSTFLAGS = $null
+    Pop-Location
+}

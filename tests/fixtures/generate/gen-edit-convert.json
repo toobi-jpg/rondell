@@ -1,0 +1,14 @@
+{
+  "preset": {"id": "gpt-image-2-5-sunburst", "name": "GPT Image 2.5 Sunburst", "provider": "openai", "model": "gpt-image-2.5-sunburst"},
+  "pill": {
+    "label": "Gen Edit",
+    "steps": [
+      {"type": "screenshot", "id": "s1", "capture": "screen"},
+      {"type": "screenshot", "id": "s2", "capture": "region"},
+      {"type": "ask", "id": "s3", "mode": "type", "question": "Describe the change"},
+      {"type": "ai", "id": "s4", "model": "gpt-image-2-5-sunburst", "message": "Modify the cropped region based on this instruction: {s3.text}. Use the full screen screenshot for context."},
+      {"type": "convert", "id": "s5", "files": "{s4.picture}", "resize": "same", "like": "{s2.picture}"},
+      {"type": "paste", "id": "s6", "text": "{s5.picture}"}
+    ]
+  }
+}

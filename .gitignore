@@ -1,0 +1,12 @@
+target/
+node_modules/
+/services.json
+
+# A test build keeps its files here
+/Rondell.settings.json
+/Icons/
+/QuickSearch/Answers/
+
+# The tests' output, and a copy of a build
+/tests/out/
+/rondell.exe

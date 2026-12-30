@@ -1,0 +1,12 @@
+[
+  {"provider": "openai", "model": "gpt-image-2", "outs": ["picture"], "gives": ["picture", "answer"]},
+  {"provider": "google", "model": "gemini-3.1-flash-image", "outs": ["picture"], "gives": ["picture", "answer"]},
+  {"provider": "openai", "model": "tts-1", "outs": ["audio"], "gives": ["file", "answer"]},
+  {"provider": "google", "model": "gemini-3.8-flash-tts", "outs": ["audio"], "gives": ["file", "answer"]},
+  {"provider": "google", "model": "gemini-omni-1.1-flash", "outs": ["video"], "gives": ["file", "answer"]},
+  {"provider": "anthropic", "model": "claude-sonnet-5.5", "outs": [], "gives": ["answer"]},
+  {"provider": "openai", "model": "gpt-image-2.5-sunburst", "outs": ["picture"], "gives": ["picture", "answer"], "convert": {"files": "{s1.answer}", "gives": ["picture"]}},
+  {"provider": "anthropic", "model": "claude-sonnet-5.5", "outs": [], "gives": ["answer"], "convert": {"files": "{s1.answer}", "gives": ["paths"]}},
+  {"provider": "openai", "model": "sora-2-pro","outs": [], "gives": ["answer"], "problem": "OpenAI removed Sora from its API"},
+  {"provider": "google", "model": "imagen-4", "outs": [], "gives": ["answer"], "problem": "Google shut down Imagen"}
+]

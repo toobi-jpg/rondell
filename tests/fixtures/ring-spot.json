@@ -1,0 +1,12 @@
+[
+  { "look": {}, "want": {} },
+  { "look": { "position": "fixed", "spot": { "x": 0.25, "y": 0.75 } }, "want": { "position": "fixed", "spot": { "x": 0.25, "y": 0.75 } } },
+  { "look": { "position": "cursor", "spot": { "x": 0.25, "y": 0.75 } }, "want": { "spot": { "x": 0.25, "y": 0.75 } } },
+  { "look": { "position": "Fixed" }, "want": {} },
+  { "look": { "position": "fixed" }, "want": { "position": "fixed" } },
+  { "look": { "position": "fixed", "spot": { "x": -1, "y": 2 } }, "want": { "position": "fixed", "spot": { "x": 0, "y": 1 } } },
+  { "look": { "position": "fixed", "spot": { "x": "0.5", "y": 0.5 } }, "want": { "position": "fixed" } },
+  { "look": { "spot": { "x": 0.123456, "y": 0.5 } }, "want": { "spot": { "x": 0.1235, "y": 0.5 } } },
+  { "look": { "spot": [0.5, 0.5] }, "want": {} },
+  { "look": { "spot": { "x": 0.5 } }, "want": {} }
+]

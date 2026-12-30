@@ -1,0 +1,12 @@
+# Written by tools/lingua-models: Lingua's czech model with only what its low-accuracy mode reads
+[package]
+name = "lingua-czech-language-model"
+version = "1.3.0"
+authors = ["Peter M. Stahl <pemistahl@gmail.com>"]
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/pemistahl/lingua-rs"
+publish = false
+
+[dependencies]
+include_dir = "0.7.4"

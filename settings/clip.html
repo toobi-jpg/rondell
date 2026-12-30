@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" class="pre">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rondell Clipboard</title>
+<link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="clip.css">
+</head>
+<body>
+<main id="app" class="clip">
+  <div class="top">
+    <label class="search"><span class="i" id="sglyph"></span><input type="search" id="q" placeholder="Search" aria-label="Search" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list" autocomplete="off" spellcheck="false"></label>
+    <button type="button" class="icon-btn sm x" id="x" aria-label="Close"></button>
+  </div>
+  <div class="rows" id="rows" role="listbox" aria-label="Clipboard"></div>
+  <div class="foot"><button type="button" class="btn ghost sm" id="clear"></button></div>
+</main>
+<div class="drag" id="drag"></div>
+<script src="clip.js"></script>
+</body>
+</html>

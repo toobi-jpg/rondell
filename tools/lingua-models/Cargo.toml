@@ -1,0 +1,31 @@
+[package]
+name = "lingua-models"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The originals are dependencies so that Cargo downloads them into its registry, where main.rs reads them (Rondell's own
+# build can't: its [patch.crates-io] swaps them for the trimmed copies). LANGUAGES in main.rs lists the same 21.
+[dependencies]
+fst = "0.4.7"
+lingua-english-language-model = "=1.3.0"
+lingua-czech-language-model = "=1.3.0"
+lingua-danish-language-model = "=1.3.0"
+lingua-dutch-language-model = "=1.3.0"
+lingua-estonian-language-model = "=1.3.0"
+lingua-finnish-language-model = "=1.3.0"
+lingua-french-language-model = "=1.3.0"
+lingua-german-language-model = "=1.3.0"
+lingua-icelandic-language-model = "=1.3.0"
+lingua-italian-language-model = "=1.3.0"
+lingua-latvian-language-model = "=1.3.0"
+lingua-lithuanian-language-model = "=1.3.0"
+lingua-bokmal-language-model = "=1.3.0"
+lingua-nynorsk-language-model = "=1.3.0"
+lingua-polish-language-model = "=1.3.0"
+lingua-portuguese-language-model = "=1.3.0"
+lingua-romanian-language-model = "=1.3.0"
+lingua-russian-language-model = "=1.3.0"
+lingua-spanish-language-model = "=1.3.0"
+lingua-swedish-language-model = "=1.3.0"
+lingua-ukrainian-language-model = "=1.3.0"

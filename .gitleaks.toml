@@ -1,0 +1,8 @@
+# gitleaks (the check workflow's "No secrets"): its own rules, without the tests' made-up keys
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up keys spell the alphabet or count"
+regexTarget = "match"
+regexes = ['''abcdefghijklmnop''', '''0123456789abcdef0123456789abcdef''', '''abcd1234efgh5678''']

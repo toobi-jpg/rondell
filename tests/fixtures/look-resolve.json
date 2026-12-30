@@ -1,0 +1,16 @@
+{
+  "about": "The named look a pill wears (pure::look_id, settings/rings.js lookOf): the pill's lookId, else the ring's, else null (Global). looks: the ids that exist.",
+  "looks": ["lk-bright", "lk-calm"],
+  "cases": [
+    { "pill": null, "ring": null, "want": null },
+    { "pill": null, "ring": "lk-bright", "want": "lk-bright" },
+    { "pill": "lk-calm", "ring": "lk-bright", "want": "lk-calm" },
+    { "pill": "lk-calm", "ring": null, "want": "lk-calm" },
+    { "pill": "global", "ring": "lk-bright", "want": null },
+    { "pill": "lk-gone", "ring": "lk-bright", "want": "lk-bright" },
+    { "pill": "lk-gone", "ring": null, "want": null },
+    { "pill": null, "ring": "lk-gone", "want": null },
+    { "pill": "lk-calm", "ring": "lk-gone", "want": "lk-calm" },
+    { "pill": null, "ring": "global", "want": null }
+  ]
+}

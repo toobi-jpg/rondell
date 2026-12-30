@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How do I...?
+    url: https://rondell.app/docs
+    about: The docs cover setup, AI, file search and every action.

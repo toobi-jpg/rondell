@@ -1,0 +1,19 @@
+[{
+  "header": "Gemini Apps",
+  "title": "Prompted Say hi 🎉",
+  "time": "2025-04-01T14:00:00.000Z",
+  "products": ["Gemini Apps"],
+  "safeHtmlItem": [{ "html": "<p>Here&#39;s 🎉🎉 a party&hellip;</p>" }]
+}, {
+  "header": "Gemini Apps",
+  "title": "Prompted Что такое ВВП?",
+  "time": "2025-04-01T12:00:00.000Z",
+  "products": ["Gemini Apps"],
+  "safeHtmlItem": [{ "html": "<p>Валовой&nbsp;внутренний продукт &mdash; это&hellip;</p>" }]
+}, {
+  "header": "Gemini Apps",
+  "title": "Prompted 研究&开发工作是什么？",
+  "time": "2025-04-01T10:00:00.000Z",
+  "products": ["Gemini Apps"],
+  "safeHtmlItem": [{ "html": "<p>研究&amp;开发工作（研发）是指……</p>" }]
+}]

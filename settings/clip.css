@@ -1,0 +1,59 @@
+/* The Clipboard panel (http://clip.localhost/): the recent copies over the native glass; the page itself is transparent.
+   Tokens, fonts, .search, .icon-btn and .btn come from settings.css (linked first). */
+
+/* CJK has no Geist: Windows' own UI fonts per script, as the notes page */
+:root { --font: "Geist", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Microsoft YaHei UI", "Malgun Gothic", system-ui, sans-serif; }
+/* The glass's quieter inks (the notes panel's: 3:1 or more over a bright desktop); the glass is dark, so the
+   light-dark() tokens take their dark side */
+:root { --t2: var(--note-t2); --t3: var(--note-t3); color-scheme: dark; }
+
+svg.ic { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* In 160 ms (opacity, scale .96 -> 1); out on the glass's curve, as the notes page (notes.css) */
+#app { height: 100%; display: flex; flex-direction: column; transform-origin: 50% 0; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+html.pre #app { opacity: 0; transform: scale(.96); transition: none; }
+html.out #app { opacity: 0; transform: scale(.96); transition: opacity 160ms cubic-bezier(.16, 1, .3, 1) -20ms, transform 160ms cubic-bezier(.16, 1, .3, 1) -20ms; }
+html.calm.pre #app, html.calm.out #app { transform: none; }
+
+/* The search and the × */
+.top { flex: none; display: flex; align-items: center; gap: 8px; padding: 16px 14px 8px 16px; }
+.top .search { flex: 1; min-width: 0; }
+.search > input { font-size: 14px; }
+.x { border-radius: var(--rf); }
+
+/* The rows: a 40 px tile, the copy in two lines at most, Pin and Delete on the selected or hovered row */
+.rows { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 4px; display: flex; flex-direction: column; gap: 2px; }
+.it {
+  flex: none; position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  min-height: 56px; padding: 8px; border-radius: var(--r5); cursor: default; transition: box-shadow var(--d-out) var(--ease-out);
+}
+.it:hover { box-shadow: inset 0 0 0 999px var(--hover); transition-duration: var(--d-in); }
+/* Selected (arrows) = --sel + a --line-hi rim (N81) */
+.it.sel { background: var(--sel); box-shadow: inset 0 0 0 .5px var(--line-hi); }
+.tile { width: 40px; height: 40px; border-radius: var(--r3); background: var(--s2); color: var(--t2); display: grid; place-items: center; overflow: hidden; }
+.tile.pic { background: none; }
+.tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tile.files img { object-fit: contain; }
+.tx { min-width: 0; color: var(--t1); font: 500 13.5px/1.45 var(--font); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: pre-line; }
+.tx.one { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.tx.mono { font: 400 12.5px/1.5 var(--mono); font-variant-ligatures: none; }
+.mt { min-width: 0; color: var(--t3); font: 500 12px/1.4 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.end { display: grid; justify-items: end; align-items: center; }
+.end > * { grid-area: 1 / 1; }
+.pmark { color: var(--t3); }
+.acts { display: flex; gap: 2px; opacity: 0; pointer-events: none; transition: opacity var(--d-out) var(--ease-out); }
+.it:hover .acts, .it.sel .acts, .it:focus-within .acts { opacity: 1; pointer-events: auto; }
+.it:hover .pmark, .it.sel .pmark, .it:focus-within .pmark { visibility: hidden; }
+.acts .icon-btn { border-radius: var(--rf); }
+.acts .pin[aria-pressed="true"] { color: var(--t1); }
+.hl { flex: none; height: 1px; background: var(--line-soft); margin: 6px 12px; }
+.none { padding: 24px 12px; text-align: center; color: var(--t3); font: 500 13px/1.4 var(--font); }
+
+/* Clear all */
+.foot { flex: none; display: flex; padding: 8px 14px 14px; }
+.foot .btn svg { margin-left: -4px; }
+
+/* The panel moves by the band along the top edge (12 px, above the search), as the notes panel */
+.drag { position: fixed; z-index: 4; left: 0; right: 0; top: 0; height: 12px; cursor: move; }
+
+html.calm .it, html.calm .acts { transition: none; }

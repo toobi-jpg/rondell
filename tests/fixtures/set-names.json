@@ -1,0 +1,32 @@
+{
+  "about": "A Set a value's name and its id: core/engine/text.rs set_name and settings/steps.js setId both judge these (text.rs shared_set_names, tests/data-flow.test.js)",
+  "cases": [
+    { "name": "mode", "id": "mode" },
+    { "name": "Mode", "id": "Mode" },
+    { "name": "_stack_2", "id": "_stack_2" },
+    { "name": "Email subject", "id": "email_subject" },
+    { "name": "  Email  subject! ", "id": "email_subject" },
+    { "name": "Mode 2", "id": "mode_2" },
+    { "name": "a-b.c", "id": "a_b_c" },
+    { "name": "My_value 2", "id": "my_value_2" },
+    { "name": "größe", "id": "größe" },
+    { "name": "Größe", "id": "größe" },
+    { "name": "Имя клиента", "id": "имя_клиента" },
+    { "name": "名前", "id": "名前" },
+    { "name": "ΟΔΟΣ", "id": "οδος" },
+    { "name": "2nd mode", "id": "_2nd_mode" },
+    { "name": "2x", "id": "_2x" },
+    { "name": "result", "id": "result_" },
+    { "name": "Result", "id": "result_" },
+    { "name": "selection", "id": "selection_" },
+    { "name": "app!", "id": "app_" },
+    { "name": "s1", "id": "s1_" },
+    { "name": "S12", "id": "s12_" },
+    { "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+    { "name": "A very long name for the value that has more", "id": "a_very_long_name_for_the_value_that_has" },
+    { "name": "", "error": "no name" },
+    { "name": "   ", "error": "no name" },
+    { "name": "???", "error": "not a name" },
+    { "name": "🎵", "error": "not a name" }
+  ]
+}

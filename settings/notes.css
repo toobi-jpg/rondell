@@ -1,0 +1,139 @@
+/* The Notes page (http://notes.localhost/): a sticky note (html.mode-note) or the notes panel (html.mode-panel) over the
+   native glass; the page itself is transparent. */
+
+/* Tokens, fonts and the base rules come from settings.css (linked first). CJK has no Geist: Windows' own UI fonts per
+   script (Japanese, Simplified Chinese, Korean). */
+:root { --font: "Geist", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Microsoft YaHei UI", "Malgun Gothic", system-ui, sans-serif; }
+/* Body and quiet text lighter than Settings': 3:1 over the note's glass at its lightest (pure.rs NOTE_LEVEL, a bright desktop) */
+:root { --t2: var(--note-t2); --t3: var(--note-t3); }
+/* The note's native glass is dark, so settings.css's light-dark() tokens take their dark side */
+:root { color-scheme: dark; }
+
+body { font: 500 14px/1.55 var(--font); }
+svg.ic { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* In 160 ms (opacity, scale .96 -> 1) from the cursor's corner; out to .96 where it stands, on the glass's own curve
+   (comp.rs Comp::ease, which is gone to 3 % by 100 ms): on another curve the text and the rows hang over a glass that has
+   gone. "hide" lands a frame or two after the glass starts (an ExecuteScript hop), so the page fades over 160 ms from
+   20 ms in (-20ms delay): gone 140 ms after it lands, before the glass's 200 */
+#app { height: 100%; transform-origin: 0 0; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.mode-panel #app { transform-origin: 50% 50%; }
+html.pre #app { opacity: 0; transform: scale(.96); transition: none; }
+html.out #app { opacity: 0; transform: scale(.96); transform-origin: 50% 50%; transition: opacity 160ms cubic-bezier(.16, 1, .3, 1) -20ms, transform 160ms cubic-bezier(.16, 1, .3, 1) -20ms; }
+
+/* --- The editor (both modes): lines are divs, a quote a non-editable blockquote. The editor's text, the panel's list and
+   its × and pin are the notes panel component in settings.css (.note-app), shared with Settings' previews --- */
+/* A file or folder: a non-editable row, 4 px apart, 8 px from text */
+.ed > .att + *, .ed > * + .att { margin-top: 8px; }
+.ed > .att + .att { margin-top: 4px; }
+.att {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 24px; grid-template-areas: "th tx rv";
+  align-items: center; column-gap: 10px; min-height: 48px; padding: 0 6px 0 8px; border-radius: var(--r6); background: var(--s1);
+  white-space: nowrap; overflow-wrap: normal; container-type: inline-size;
+  transition: box-shadow var(--d-out) var(--ease-out), padding 430ms var(--spring-flat);
+}
+.att:not(.cut) > * { user-select: none; }   /* the caret never lands inside a row (.cut: selectable while it's removed) */
+.att:hover { box-shadow: inset 0 0 0 999px var(--hover); transition-duration: var(--d-in), 430ms; }
+/* The whole row is the open button (named by the file); Show in folder sits above it in its own slot */
+.att .op { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; }
+.att .th {
+  grid-area: th; position: relative; width: 32px; height: 32px; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; background: var(--s2); color: var(--t2);
+  transition: width 430ms var(--spring-flat), height 430ms var(--spring-flat);
+}
+.att .th img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.att .play {
+  position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: var(--rf);
+  display: grid; place-items: center; background: color-mix(in srgb, var(--pop-glass) 70%, transparent); color: var(--t1);
+}
+.att .play svg { fill: currentColor; margin-left: 1px; }
+.att .tx { grid-area: tx; min-width: 0; display: grid; gap: 1px; pointer-events: none; }
+.att .nm { display: flex; min-width: 0; font: 600 13px/18px var(--font); color: var(--t1); }
+.att .hd, .att .tl { white-space: pre; }   /* a space at the split stays (flex items drop edge spaces otherwise); elide() cuts the head */
+.att .hd { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.att .tl { flex: none; }
+.att .mt { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 500 12px/16px var(--font); color: var(--t3); }
+.att .th, .att .slot { pointer-events: none; }
+.att .slot { grid-area: rv; }
+.att .rv {
+  grid-area: rv; position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rf);
+  display: grid; place-items: center; background: var(--hover); color: var(--t1); opacity: 0;
+  transition: opacity var(--d-out) var(--ease-out);
+}
+.att:hover .rv, .att:focus-within .rv { opacity: 1; transition-duration: var(--d-in); }
+.att .rv:hover { box-shadow: inset 0 0 0 999px var(--hover); }
+/* Broken: the state in words and glyph, not colour alone */
+.att.off .th { background: var(--s1); color: var(--t3); }
+.att.off .nm { color: var(--t2); }
+/* The state in a quiet red: 80 % keeps it 3:1 or more on the note's glass over any desktop */
+.att.off .mt { color: color-mix(in srgb, var(--danger) 80%, transparent); }
+/* Panel: the image preview, the thumbnail grown to the row's width at 16:9 above the name */
+.mode-panel .att.big { grid-template-areas: "th th th" "tx tx rv"; row-gap: 4px; padding: 8px 6px 4px 8px; }
+.mode-panel .att.big .th { width: 100cqw; height: calc(100cqw * 9 / 16); background: var(--s2); }
+.mode-panel .att.big .th img { object-fit: contain; }
+.mode-panel .att.big .th::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line-soft); }
+
+/* Older lines fade out over the top 40 px of the text, only once it has scrolled. Nothing there takes a click while it's
+   faded (this cover, under the buttons; notes.js scrolls the line under a click into view), and focus scrolls past it */
+.ed.scrolled { mask-image: linear-gradient(transparent 20px, #000 60px); }
+.ed { scroll-padding-top: 60px; }
+.pane:has(> .ed.scrolled)::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 52px; }   /* the mask makes .ed a layer */
+
+/* --- Sticky note: 300 wide, padding 20 / 22, as tall as its text (Rust clamps 64..276), then it scrolls --- */
+.mode-note .list, .mode-note .vline, .mode-note .x, .mode-note .pin, .mode-note .drag, .mode-note .grip { display: none; }
+/* All notes has a gutter of its own (its 24 px, 10 from the edge, 6 clear), as the panel's x does: no line, quote or row
+   is ever under it, at any scroll position */
+.mode-note .ed { padding: 20px 40px 20px 22px; }
+
+/* The shared 24 px .icon-btn (hover fill, press), round and placed in the corner, as the panel's × (settings.css) */
+.all { position: absolute; z-index: 2; padding: 0; border-radius: var(--rf); top: 19px; right: 10px; color: var(--t3); }   /* centred on the first line */
+.all:focus-visible { color: var(--t1); }
+
+/* Voice input: the mic in the icon column, under the pin (panel) or All notes
+   (sticky note, kept tall enough for it while voice is on). Listening it's the accent with Stop, a waveform runs along
+   the note's foot (flat dots when silent), and the words still being heard stand dimmer after the caret (.vpart): three
+   dots after them while the model loads (the mic records), one while catching up. Not enough memory / blocked: the mic
+   in warn / danger ink and a line in the foot */
+.mic { position: absolute; z-index: 2; top: 74px; right: 14px; padding: 0; border-radius: var(--rf); color: var(--t3); }
+.mode-note .mic { top: 49px; right: 10px; }
+.mic[hidden] { display: none; }
+.mic:focus-visible { color: var(--t1); }
+.mic.on { background: var(--accent); color: var(--on-accent); }
+.mic.warn { color: var(--warn); }
+.mic.bad { color: var(--danger); }
+.mic .stop { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+html.voice.mode-note .ed { min-height: 84px; }
+html.footed .ed { padding-bottom: 48px; }
+.vfoot { position: absolute; z-index: 2; left: 24px; right: 52px; bottom: 12px; height: 20px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.mode-note .vfoot { left: 22px; right: 40px; }
+.vfoot[hidden], .vwave[hidden] { display: none; }
+.vwave { display: flex; align-items: center; gap: 2px; height: 20px; }
+.vwave i { width: 2px; height: 16px; border-radius: 1px; background: var(--t3); transform: scaleY(.125); transition: transform 90ms linear; }
+.vwave i:nth-last-child(-n+5) { background: var(--t1); }
+.vmsg { font: 500 12.5px/20px var(--font); color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vpart { color: color-mix(in srgb, var(--t1) 58%, transparent); user-select: none; }
+.vind { display: inline-block; position: relative; width: 30px; height: 1em; vertical-align: middle; }
+.vind i, .vind.behind::before { position: absolute; top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--t3); animation: vdot 1.2s ease-in-out infinite; }
+.vind i:nth-child(1) { left: 6px; } .vind i:nth-child(2) { left: 14px; animation-delay: .2s; } .vind i:nth-child(3) { left: 22px; animation-delay: .4s; }
+.vind.behind::before { content: ""; top: calc(50% - 3px); left: 7px; width: 6px; height: 6px; }
+@keyframes vdot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+
+/* --- Panel: 520 x 352, a 184 px list, a hairline, the editor (settings.css .note-app) --- */
+.mode-panel .all { display: none; }
+
+/* Panel: Rust moves the window by the band along the top edge (12 px: above the list's rows, the editor's text and the
+   buttons) and sizes it by the edge grips, as the chat page's */
+.drag { position: fixed; z-index: 4; left: 0; right: 0; top: 0; height: 12px; cursor: move; }
+.grip { position: fixed; z-index: 5; }
+.grip.l { left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.grip.r { right: 0; top: 0; bottom: 0; width: 4px; cursor: ew-resize; }
+.grip.b { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+.grip.bl { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.grip.br { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+
+/* Reduced motion (Settings' Reduce motion: html.calm): fades only, nothing scales */
+html.calm.pre #app, html.calm.out #app { transform: none; }
+html.calm #app { transition-property: opacity; }
+html.calm .att, html.calm .att .th { transition-property: box-shadow; }
+html.calm .vind i, html.calm .vind.behind::before { animation: none; opacity: .6; }
+html.calm .vwave i { transition: none; }

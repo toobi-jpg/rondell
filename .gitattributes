@@ -1,0 +1,14 @@
+# LF everywhere, so that generated files and fixtures are the same bytes on every PC
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Recorded streams, kept byte for byte
+*.sse -text
+
+# Not written here: left out of GitHub's language bar, and folded in reviews
+vendor/** linguist-vendored
+QuickSearch/lib/** linguist-vendored
+QuickSearch/lib/qs-page.js -linguist-vendored
+QuickSearch/lib/qs-theme.js -linguist-vendored
+settings/icons*.js linguist-generated
+src/core/launcher/winsettings.json linguist-generated
+tests/** -linguist-detectable

@@ -1,0 +1,4 @@
+# One Rust for everyone, so that a new Clippy lint can't fail a pull request that didn't cause it
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

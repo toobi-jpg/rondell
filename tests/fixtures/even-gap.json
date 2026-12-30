@@ -1,0 +1,17 @@
+{
+  "about": "A row's or column's From the centre becomes an even gap of the same overall length (store.rs distance_to_gap, settings/state.js distanceToGap): gap + 2 x distance / (n - 1) for its n ring pills (slots; \"\" is tap only), rounded, 4-40, then distance 0; under 2 pills, or the template ringLook, just distance 0. ringLook: the template (missing: the defaults'); look: the ring's own (missing: none, the template's); want / wantTemplate: the gap and distance after loading.",
+  "cases": [
+    { "name": "the stock Programs row, 4 pills", "look": { "formation": "row", "w": 140, "gap": 4, "distance": 30 }, "slots": ["top", "top-right", "right", "bottom-right"], "want": { "gap": 24, "distance": 0 } },
+    { "name": "a column of 3", "look": { "formation": "column", "gap": 12, "distance": 20 }, "slots": ["top", "right", "bottom"], "want": { "gap": 32, "distance": 0 } },
+    { "name": "rounded", "look": { "formation": "column", "gap": 10, "distance": 10 }, "slots": ["top", "right", "bottom", "left"], "want": { "gap": 17, "distance": 0 } },
+    { "name": "at most 40", "look": { "formation": "row", "gap": 30, "distance": 60 }, "slots": ["top", "right"], "want": { "gap": 40, "distance": 0 } },
+    { "name": "a tap-only pill is not in the line", "look": { "formation": "row", "gap": 4, "distance": 9 }, "slots": ["top", "", "right"], "want": { "gap": 22, "distance": 0 } },
+    { "name": "one pill: distance 0 only", "look": { "formation": "row", "gap": 4, "distance": 30 }, "slots": ["top"], "want": { "gap": 4, "distance": 0 } },
+    { "name": "no pills: distance 0 only", "look": { "formation": "column", "gap": 8, "distance": 30 }, "slots": [], "want": { "gap": 8, "distance": 0 } },
+    { "name": "already even: unchanged", "look": { "formation": "row", "gap": 24, "distance": 0 }, "slots": ["top", "right", "bottom", "left"], "want": { "gap": 24, "distance": 0 } },
+    { "name": "a circle keeps its distance", "look": { "formation": "circle", "gap": 4, "distance": 15 }, "slots": ["top", "right", "bottom"], "want": { "gap": 4, "distance": 15 } },
+    { "name": "a hexagon keeps its distance", "look": { "formation": "hexagon", "gap": 12, "distance": 20 }, "slots": ["top", "right", "bottom"], "want": { "gap": 12, "distance": 20 } },
+    { "name": "a ring on the template's row, which then only drops its distance", "ringLook": { "formation": "row", "gap": 4, "distance": 30 }, "slots": ["top", "top-right", "right", "bottom-right"], "want": { "gap": 24, "distance": 0 }, "wantTemplate": { "gap": 4, "distance": 0 } },
+    { "name": "a row taking the template circle's distance", "ringLook": { "formation": "circle", "gap": 4, "distance": 30 }, "look": { "formation": "row" }, "slots": ["top", "right", "bottom"], "want": { "gap": 34, "distance": 0 }, "wantTemplate": { "gap": 4, "distance": 30 } }
+  ]
+}

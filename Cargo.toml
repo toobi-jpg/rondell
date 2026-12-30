@@ -1,0 +1,193 @@
+[package]
+name = "rondell"
+version = "1.0.0"
+edition = "2021"
+description = "A ring of tools at your cursor, for Windows"
+license = "GPL-3.0-only"
+repository = "https://github.com/toobi-jpg/rondell"
+publish = false # an app, not a library
+
+[dependencies]
+# ~1.18: "unstable-winit-030" and "unstable-fontique-011" may change in any minor release
+slint = { version = "~1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "raw-window-handle-06", "unstable-winit-030", "unstable-fontique-011"] }
+raw-window-handle = "0.6"
+serde_json = "1"
+pcre2 = "0.2"
+url = "2" # the open step's links; already in the tree through wry
+miniz_oxide = "0.8" # the built-in models' runtime zip (core/builtin/zip.rs); already in the tree through png
+# A catalog's .tar.bz2 archives (core/builtin/tarbz2.rs). Both MIT OR Apache-2.0; bzip2's default backend is the
+# pure-Rust libbz2-rs-sys (the bzip2-1.0.6 licence, BSD-style), so no C library is built in
+tar = { version = "0.4", default-features = false }
+bzip2 = "0.6"
+# Ordinary text vs another language (core/route). Its models are patched below with tools/lingua-models' trimmed copies;
+# the languages must match core/route's LANGUAGES. Pinned, with its models, so `cargo update` can't step past the patch.
+lingua = { version = "=1.8.0", default-features = false, features = [
+    "english", "czech", "danish", "dutch", "estonian", "finnish", "french", "german", "icelandic", "italian", "latvian",
+    "lithuanian", "bokmal", "nynorsk", "polish", "portuguese", "romanian", "russian", "spanish", "swedish", "ukrainian",
+] }
+lingua-english-language-model = "=1.3.0"
+lingua-czech-language-model = "=1.3.0"
+lingua-danish-language-model = "=1.3.0"
+lingua-dutch-language-model = "=1.3.0"
+lingua-estonian-language-model = "=1.3.0"
+lingua-finnish-language-model = "=1.3.0"
+lingua-french-language-model = "=1.3.0"
+lingua-german-language-model = "=1.3.0"
+lingua-icelandic-language-model = "=1.3.0"
+lingua-italian-language-model = "=1.3.0"
+lingua-latvian-language-model = "=1.3.0"
+lingua-lithuanian-language-model = "=1.3.0"
+lingua-bokmal-language-model = "=1.3.0"
+lingua-nynorsk-language-model = "=1.3.0"
+lingua-polish-language-model = "=1.3.0"
+lingua-portuguese-language-model = "=1.3.0"
+lingua-romanian-language-model = "=1.3.0"
+lingua-russian-language-model = "=1.3.0"
+lingua-spanish-language-model = "=1.3.0"
+lingua-swedish-language-model = "=1.3.0"
+lingua-ukrainian-language-model = "=1.3.0"
+rayon = "1.12" # lingua's; core/route builds its detector in a small pool of its own instead of rayon's global one
+# File search's index (core/files): SQLite compiled in, with FTS5 for names, folders and snippets
+rusqlite = { version = "0.41", default-features = false, features = ["bundled", "hooks"] }
+# Auto-update (update.rs): applies a verified package; the feed is fetched by http.rs, never velopack's HttpSource.
+# public-utils: its own nuspec parser (bundle::read_manifest_from_string), so update::walk reads mainExe as velopack does
+velopack = { version = "1.2", features = ["public-utils"] }
+semver = "1" # the feed's versions (update.rs); already in the tree through velopack
+# velopack's own zip reader: update packages are listed by it too (core/builtin/zip.rs package_entries)
+zip = { version = "8", default-features = false, features = ["deflate"] }
+wry = "0.57"
+webview2-com = "0.39" # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
+windows-numerics = "0.3"
+windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
+windows-future = "0.3" # IAsyncOperation, which core/media.rs waits for with a deadline
+windows = { version = "0.62", features = [
+    "Data_Pdf", # file search: a scanned PDF's pages rendered for OCR (core/files/ocr.rs)
+    "Devices_Radios", # the Wireless step's Wi-Fi and Bluetooth switches (core/radio.rs)
+    "Foundation",
+    "Globalization",
+    "Graphics", # Windows.Graphics: a stretched outline's geometry source (comp.rs)
+    "Graphics_DirectX", # a drawing surface's pixel format: ring pills' baked shadow (comp.rs)
+    "Graphics_Effects",
+    "Graphics_Imaging", # file search: pictures decoded for OCR
+    "Media_Control", # the music player's media session (core/media.rs)
+    "Media_Ocr", # file search: the text in pictures (core/files/ocr.rs)
+    "Storage",
+    "Storage_Streams", # a media session's album art (core/media.rs)
+    "System",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_Desktop",
+    "UI_ViewManagement", # UISettings: whether Windows' transparency effects are on (win::blur_off)
+    "Wdk_Graphics_Direct3D", # D3DKMTSetProcessSchedulingPriorityClass: indexing's server on the graphics card at idle priority
+    "Win32_Devices_Display", # brightness over DDC/CI (core/brightness.rs)
+    "Win32_Devices_HumanInterfaceDevice", # HidP_GetUsages: a pen's buttons from its raw input (core/hook.rs on_pen_input)
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D", # the device for ring pills' baked shadow (comp.rs)
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite", # the installed font families, for the chat panel's font (fonts.rs)
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common", # DXGI_FORMAT: mark.rs draws Render element's frames into a bitmap (a dev test)
+    "Win32_Graphics_Gdi",
+    "Win32_Globalization",
+    "Win32_Graphics_Imaging",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_NetworkListManager", # is there a network, before a download of Rondell's own (core/builtin/mod.rs)
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Authorization", # who may change a built-in model's file: its owner and DACL (core/builtin/mod.rs)
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_IndexServer",
+    "Win32_Storage_Packaging_Appx", # a Store app's id, for its media session (core/media.rs)
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time", # file search: a date's own summer-time offset (TzSpecificLocalTimeToSystemTime)
+    "Win32_System_Variant", # UI Automation's property conditions (core/actions.rs)
+    "Win32_System_Wmi", # a laptop panel's brightness (core/brightness.rs)
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls", # with _Input_Pointer: the pen and touch probe's synthetic devices (core/pointer_probe.rs)
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime", # an abbreviation's IME check (core/hook.rs ime_composes)
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_Pointer",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "~1.18"
+embed-resource = "3" # the exe's icon and manifest (rondell.rc)
+serde_json = "1" # services.json's known keys (build.rs)
+
+# Matters of taste that this code answers in its own way; every other Clippy warning is an error (tools/check.sh --all)
+[lints.clippy]
+type_complexity = "allow"
+large_enum_variant = "allow"
+result_large_err = "allow"
+chunks_exact_to_as_chunks = "allow"
+some_filter = "allow"
+blocks_in_conditions = "allow"
+single_range_in_vec_init = "allow"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+# A panic in a worker is caught (core::spawn_job) and reported; it must never take the hooks or the UI down
+panic = "unwind"
+
+# For trying a change (tools/check.sh --exe): release code without fat LTO, ~30 s instead of ~150 s after an edit
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[profile.dev]
+debug = "line-tables-only" # file:line in panics and backtraces at a third of the objects
+
+# Lingua's language models with only the 1- to 3-grams its low-accuracy mode reads (~11 MB for the 21 languages instead
+# of ~115 MB): written by tools/lingua-models
+[patch.crates-io]
+lingua-english-language-model = { path = "vendor/lingua/english" }
+lingua-czech-language-model = { path = "vendor/lingua/czech" }
+lingua-danish-language-model = { path = "vendor/lingua/danish" }
+lingua-dutch-language-model = { path = "vendor/lingua/dutch" }
+lingua-estonian-language-model = { path = "vendor/lingua/estonian" }
+lingua-finnish-language-model = { path = "vendor/lingua/finnish" }
+lingua-french-language-model = { path = "vendor/lingua/french" }
+lingua-german-language-model = { path = "vendor/lingua/german" }
+lingua-icelandic-language-model = { path = "vendor/lingua/icelandic" }
+lingua-italian-language-model = { path = "vendor/lingua/italian" }
+lingua-latvian-language-model = { path = "vendor/lingua/latvian" }
+lingua-lithuanian-language-model = { path = "vendor/lingua/lithuanian" }
+lingua-bokmal-language-model = { path = "vendor/lingua/bokmal" }
+lingua-nynorsk-language-model = { path = "vendor/lingua/nynorsk" }
+lingua-polish-language-model = { path = "vendor/lingua/polish" }
+lingua-portuguese-language-model = { path = "vendor/lingua/portuguese" }
+lingua-romanian-language-model = { path = "vendor/lingua/romanian" }
+lingua-russian-language-model = { path = "vendor/lingua/russian" }
+lingua-spanish-language-model = { path = "vendor/lingua/spanish" }
+lingua-swedish-language-model = { path = "vendor/lingua/swedish" }
+lingua-ukrainian-language-model = { path = "vendor/lingua/ukrainian" }

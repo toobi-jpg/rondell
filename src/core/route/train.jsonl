@@ -1,0 +1,90 @@
+{"text": "https://www.google.com/maps/place/Lisbon", "label": "url"}
+{"text": "http://intranet/hr/vacation", "label": "url"}
+{"text": "www.bbc.co.uk", "label": "url"}
+{"text": "https://docs.python.org/3/library/json.html", "label": "url"}
+{"text": "ftp://files.example.org/pub/data.zip", "label": "url"}
+{"text": "https://shop.example.com/de/p/buecherregal-weiss-12345/", "label": "url"}
+{"text": "example.com/3xYz9Ab", "label": "url"}
+{"text": "https://outlook.office.com/mail/inbox", "label": "url"}
+{"text": "https://forms.example.net/AbC123xyz", "label": "url"}
+{"text": "https://www.example.org/anuncios/madrid/bicicleta/1234567", "label": "url"}
+{"text": "npm install --save-dev playwright", "label": "code"}
+{"text": "def add(a, b):\n    return a + b", "label": "code"}
+{"text": "if (x > 0) { return x; } else { return -x; }", "label": "code"}
+{"text": "UPDATE customers SET status = 'active' WHERE id = 7;", "label": "code"}
+{"text": "docker run -p 8080:80 nginx", "label": "code"}
+{"text": "public static void main(String[] args) {", "label": "code"}
+{"text": "import pandas as pd\ndf = pd.read_csv(\"data.csv\")", "label": "code"}
+{"text": "<a href=\"/contact\">Contact</a>", "label": "code"}
+{"text": "ls -la | grep .txt", "label": "code"}
+{"text": "let mut v = Vec::new();", "label": "code"}
+{"text": "anna.becker@example.com", "label": "email"}
+{"text": "noreply@example.org", "label": "email"}
+{"text": "rechnung@stadtwerke.example.com", "label": "email"}
+{"text": "\"Laura Moreau\" <laura.moreau@example.net>", "label": "email"}
+{"text": "j.smith@company.example.org", "label": "email"}
+{"text": "billing@supplier.example.com", "label": "email"}
+{"text": "hr@example.net", "label": "email"}
+{"text": "ivan_petrov83@example.com", "label": "email"}
+{"text": "contacto@peluqueria-sol.example.com", "label": "email"}
+{"text": "first.last@example.edu", "label": "email"}
+{"text": "10 Downing Street, London SW1A 2AA", "label": "address"}
+{"text": "Platz der Republik 1\n11011 Berlin", "label": "address"}
+{"text": "55 Rue du Faubourg Saint-Honoré, 75008 Paris", "label": "address"}
+{"text": "PO Box 500, Dublin 2, Ireland", "label": "address"}
+{"text": "221B Baker Street, London", "label": "address"}
+{"text": "Museumstraat 1, 1071 XX Amsterdam", "label": "address"}
+{"text": "Calle de la Princesa 3, 2º B, 28008 Madrid", "label": "address"}
+{"text": "350 Fifth Avenue, New York, NY 10118", "label": "address"}
+{"text": "Piazza del Colosseo 1, 00184 Roma", "label": "address"}
+{"text": "Красная площадь, 1, Москва, 109012", "label": "address"}
+{"text": "0171 39200 12", "label": "phone"}
+{"text": "+33 6 39 98 56 78", "label": "phone"}
+{"text": "030 23125 678", "label": "phone"}
+{"text": "01 99 00 12 34", "label": "phone"}
+{"text": "+44 20 7946 0958", "label": "phone"}
+{"text": "(212) 555-0142", "label": "phone"}
+{"text": "07700 900 123", "label": "phone"}
+{"text": "+61 491 570 156", "label": "phone"}
+{"text": "Mobile: 07700 900 456", "label": "phone"}
+{"text": "0800-555-0199", "label": "phone"}
+{"text": "12 * 7 + 3", "label": "math"}
+{"text": "y = 2x + 1", "label": "math"}
+{"text": "√144", "label": "math"}
+{"text": "3/4 + 1/8", "label": "math"}
+{"text": "a² + b² = c²", "label": "math"}
+{"text": "(1 + 0.05)^10", "label": "math"}
+{"text": "45 % of 2,000", "label": "math"}
+{"text": "lim x→0 sin(x)/x", "label": "math"}
+{"text": "2x - 7 = 15", "label": "math"}
+{"text": "100 / 3 ≈ 33,3", "label": "math"}
+{"text": "2026-01-15", "label": "date"}
+{"text": "Montag, 3. November", "label": "date"}
+{"text": "12 Dec 2025 at 10:00", "label": "date"}
+{"text": "tomorrow at 9", "label": "date"}
+{"text": "1/1/2026", "label": "date"}
+{"text": "le 24 décembre", "label": "date"}
+{"text": "Friday, March 7, 2025", "label": "date"}
+{"text": "jueves a las 15.30", "label": "date"}
+{"text": "31 января 2026", "label": "date"}
+{"text": "8:15 tomorrow morning", "label": "date"}
+{"text": "Ich habe die Rechnung gestern bezahlt.", "label": "foreign"}
+{"text": "Où se trouve la gare la plus proche ?", "label": "foreign"}
+{"text": "Hyvää huomenta, miten voit?", "label": "foreign"}
+{"text": "Necesito ayuda con mi pedido.", "label": "foreign"}
+{"text": "Обычно я отвечаю в тот же день.", "label": "foreign"}
+{"text": "Grazie mille per l'aiuto!", "label": "foreign"}
+{"text": "Dank je wel voor de snelle reactie.", "label": "foreign"}
+{"text": "Podemos marcar uma reunião amanhã?", "label": "foreign"}
+{"text": "明日の会議は午後に変わりました。", "label": "foreign"}
+{"text": "Je suis désolé pour le retard.", "label": "foreign"}
+{"text": "Hi! I'll be a little late today.", "label": "prose"}
+{"text": "Please review the attached document and let me know.", "label": "prose"}
+{"text": "Can you call me when you have a minute?", "label": "prose"}
+{"text": "The weather was great, we spent all day outside.", "label": "prose"}
+{"text": "We need to order more paper for the printer.", "label": "prose"}
+{"text": "I'll be out of office until Monday.", "label": "prose"}
+{"text": "The invoice is due within 30 days.", "label": "prose"}
+{"text": "Thanks for the quick reply!", "label": "prose"}
+{"text": "Don't forget the meeting on Friday, it's important.", "label": "prose"}
+{"text": "There will be pizza on Friday if everyone comes.", "label": "prose"}

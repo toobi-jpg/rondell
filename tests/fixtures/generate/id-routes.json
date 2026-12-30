@@ -1,0 +1,20 @@
+[
+  {"provider": "openai", "model": "gpt-image-2.5-sunburst", "route": "OaiImages"},
+  {"provider": "openai", "model": "GPT-Image-2", "route": "OaiImages"},
+  {"provider": "openai", "model": "chatgpt-image-latest", "route": "OaiImages"},
+  {"provider": "openai", "model": "tts-1-hd", "route": "OaiSpeech"},
+  {"provider": "openai", "model": "gpt-4o-mini-tts", "route": "OaiSpeech"},
+  {"provider": "openai", "model": "sora-2-pro", "route": "Refused"},
+  {"provider": "openai", "model": "gpt-audio", "route": "Chat"},
+  {"provider": "openai", "model": "gpt-5", "route": "Chat"},
+  {"provider": "google", "model": "gemini-3.1-flash-image", "route": "GemImage"},
+  {"provider": "google", "model": "gemini-nano-banana-2.1", "route": "GemImage"},
+  {"provider": "google", "model": "gemini-3.8-flash-tts", "route": "GemSpeech"},
+  {"provider": "google", "model": "gemini-omni-1.1-flash", "route": "GemOmni"},
+  {"provider": "google", "model": "veo-3.1-generate-preview", "route": "Refused"},
+  {"provider": "google", "model": "imagen-4", "route": "Refused"},
+  {"provider": "google", "model": "gemini-3-flash", "route": "Chat"},
+  {"provider": "anthropic", "model": "claude-image-x", "route": "Chat"},
+  {"provider": "mistral", "model": "gpt-image-2", "route": "Chat"},
+  {"provider": "local", "model": "qwen3.5-image", "route": "Chat"}
+]
