@@ -525,7 +525,9 @@ mod tests {
     // RustyFiles' store: the shortcut through its `current` junction outlives an update, and Remove still finds it
     #[test]
     fn a_shortcut_through_a_junction_keeps_that_path() {
-        let d = temp_dir("junction");
+        // In its long form, as a shortcut keeps it: %TEMP% can hold a short name (RUNNER~1 on GitHub)
+        let long = temp_dir("junction").canonicalize().unwrap();
+        let d = PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\"));
         let home = d.join("rondell");
         for version in ["1.1.0", "1.2.0"] {
             std::fs::create_dir_all(home.join(version)).unwrap();
