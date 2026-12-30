@@ -23,6 +23,7 @@ use crate::{
     comp::{Comp, Shape, R},
     core::{self, voice, UiEvent},
     frame::{self, Frame},
+    look,
     panel::{Kind, Panel, Recovery},
     pure::{self, Surface},
     qsguard, saveas, store, win, PanelHeader,
@@ -188,6 +189,20 @@ impl AnswerPanel {
     // A ring holding a pill that shows its answer here is up: WebView2's browser starts meanwhile (Panel::warm)
     pub fn warm(&self) {
         self.body.warm();
+    }
+
+    // RustyFiles' look came, changed or went (App::relook): the header, the glass and the open page take it; `theme`: "light"
+    // or "dark"
+    pub fn relook(&mut self, comp: &Comp, theme: &str) {
+        let light = theme == "light";
+        look::paint(&self.header);
+        self.header.set_light(light);
+        self.body.set_theme(theme);
+        if let Some(s) = &self.shape {
+            let _ = comp.set_kind(s, if light { Surface::LightPanel } else { Surface::Panel }, 0);
+        }
+        self.body.relook();
+        self.body.script(&format!("window.qsTheme && window.qsTheme('{theme}')"));
     }
 
     // panel.keepReady (App::panel_restyle, at start too): on, the WebView is made and parked soon; off, a parked one goes

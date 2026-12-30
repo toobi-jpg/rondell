@@ -53,7 +53,7 @@ use wry::{
 use crate::{
     app::{post, App, Msg},
     core::hook,
-    paths,
+    look, paths,
     qsguard::{self, Nav, Served},
     win,
 };
@@ -492,6 +492,9 @@ impl Panel {
                     take_drops(&wv, scheme, drops);
                 }
                 self.webview = Some(wv);
+                if look::zoom() != 1.0 {
+                    self.zoom();
+                }
             }
             Err(e) => {
                 crate::log(&format!("webview: {e}"));
@@ -570,6 +573,19 @@ impl Panel {
     // Lets the page fade its content in (template.html, panel mode)
     pub fn reveal(&self) {
         self.script("window.qsPanelShow && window.qsPanelShow()");
+    }
+
+    // RustyFiles' look changed: the loaded page takes the new look.css, its old one gone once that is there, and its zoom
+    pub fn relook(&self) {
+        self.script(RELOOK);
+        self.zoom();
+    }
+
+    // look::zoom, for the pages in px whose windows grow with them; the answer page's text is look.css's
+    fn zoom(&self) {
+        if let Some(wv) = self.webview.as_ref().filter(|_| !self.kind.template) {
+            let _ = wv.zoom(look::zoom() as f64);
+        }
     }
 
     pub fn script(&self, js: &str) {
@@ -944,7 +960,9 @@ fn serve(
     let name = percent_decode(url_path);
     let own = |path: String| crate::assets::get(&path).map(|b| (path, Cow::Borrowed(b)));
     // The file's name (for its type) and its bytes
-    let found = if template {
+    let found = if name == if template { "/lib/look.css" } else { "/look.css" } {
+        Some(("look.css".into(), Cow::Owned(look::css().into_bytes())))
+    } else if template {
         match qsguard::served(&name) {
             Served::Page(n) => std::fs::read(dir.join(&n))
                 .ok()
@@ -970,6 +988,16 @@ fn serve(
         None => Response::builder().status(404).body(Cow::Borrowed(&b"not found"[..])).unwrap(),
     }
 }
+
+// (tests/rustyfiles-look.test.js runs it too)
+const RELOOK: &str = r#"(() => {
+  const old = [...document.querySelectorAll('link[href*="look.css"]')], last = old.at(-1);
+  if (!last) return;
+  const next = last.cloneNode();
+  next.href = last.href.split('?')[0] + '?' + Date.now();
+  next.onload = () => { old.forEach((l) => l.remove()); dispatchEvent(new Event('look')); };
+  last.after(next);
+})()"#;
 
 fn percent_encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()

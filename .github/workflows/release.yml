@@ -89,6 +89,7 @@ jobs:
           path: |
             target/installer/RondellApp-win-Setup.exe
             target/installer/RondellApp-*-full.nupkg
+            target/installer/rondell-*-x64.zip
             target/installer/releases.win.json
             target/installer/notes.md
           if-no-files-found: error
@@ -113,4 +114,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Rondell $GITHUB_REF_NAME" --notes-file notes.md \
-            RondellApp-win-Setup.exe RondellApp-*-full.nupkg releases.win.json
+            RondellApp-win-Setup.exe RondellApp-*-full.nupkg releases.win.json rondell-*-x64.zip

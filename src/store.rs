@@ -506,6 +506,9 @@ pub fn normalize(v: Value, defaults: &Value) -> Value {
     // Hotkeys and gestures pass to a full-screen window (hook.rs stays_out): only a false turns it off
     let aside = s.get("fullScreenAside") != Some(&Value::Bool(false));
     s.insert("fullScreenAside".into(), aside.into());
+    // RustyFiles' look in its store's copy (look.rs): only a false turns it off
+    let follow = s.get("rustyfilesLook") != Some(&Value::Bool(false));
+    s.insert("rustyfilesLook".into(), follow.into());
     // Reduced motion app-wide: on only when true
     let calm = s.get("reduceMotion") == Some(&Value::Bool(true));
     s.insert("reduceMotion".into(), calm.into());
@@ -2314,6 +2317,14 @@ mod tests {
         assert_eq!(normalize(json!({"rings": []}), &defaults())["fullScreenAside"], json!(true), "missing = on");
         for (v, on) in [(json!(true), true), (json!(false), false), (json!(0), true), (json!("false"), true), (json!(null), true)] {
             assert_eq!(normalize(json!({"rings": [], "fullScreenAside": v}), &defaults())["fullScreenAside"], json!(on), "{v}");
+        }
+    }
+
+    #[test]
+    fn rustyfiles_look_is_off_only_when_false() {
+        assert_eq!(normalize(json!({"rings": []}), &defaults())["rustyfilesLook"], json!(true), "missing = on");
+        for (v, on) in [(json!(true), true), (json!(false), false), (json!(0), true), (json!(null), true)] {
+            assert_eq!(normalize(json!({"rings": [], "rustyfilesLook": v}), &defaults())["rustyfilesLook"], json!(on), "{v}");
         }
     }
 

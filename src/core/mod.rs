@@ -161,6 +161,7 @@ pub enum CoreMsg {
     VoiceTick,                                     // a running helper's unload check
     JobFailed { name: String, error: String },     // a worker panicked (spawn_job)
     ReleaseStuck,                                  // a recording ended: Core::release_stuck
+    Look(Arc<crate::look::Look>),                  // RustyFiles' look changed (look.rs)
 }
 
 struct Run {
@@ -483,6 +484,8 @@ impl Core {
         // messages (panel::prewarm sets up the COM it needs)
         if crate::pure::welcome_opens(asked, crate::paths::is_install(), store::error().is_some(), self.settings["onboarded"] != false) {
             slint::Timer::single_shot(Duration::ZERO, || crate::app::with(|a| a.open_settings(Some(crate::settings::WELCOME))));
+        } else if crate::rustyfiles::opened() {
+            slint::Timer::single_shot(Duration::ZERO, || crate::app::with(|a| a.open_settings(None)));
         }
         // Not on a first run: its welcome comes (N93)
         if let Some(l) = launch.filter(|_| self.settings["onboarded"] == true) {
@@ -788,6 +791,11 @@ impl Core {
                 // An open Settings page shows what changed elsewhere (the pin, the tray); its own save it knows
                 if !by_page {
                     app.settings_mut().reload();
+                }
+            }
+            CoreMsg::Look(look) => {
+                if crate::look::arrived(look) {
+                    app.relook(&self.settings);
                 }
             }
             CoreMsg::ShowSettings { pill } => app.open_settings(pill.as_deref()),

@@ -10,21 +10,22 @@ use windows::Win32::Foundation::RECT;
 use crate::{
     app::MARGIN,
     comp::{Comp, Layer, Shape, R},
-    core, paths, pure, store, win,
+    core, look, paths, pure, store, win,
 };
 
 pub struct Frame {
     pub layer: Layer,
     pub origin: (i32, i32), // the panel monitor's work area, in screen px
     pub size: (f32, f32),
-    pub scale: f32,
+    pub scale: f32,                 // the monitor's, times `zoom`
+    zoom: f32,                      // look::zoom, where the panel grows with its page (set_zoom), else 1
     pub spread: Option<(i32, i32)>, // while dragged the layer spans every monitor: its top-left, in screen px
     pub rect: R,                    // the panel, in px from the work area's top-left
 }
 
 impl Frame {
     pub fn new(layer: Layer) -> Self {
-        Self { layer, origin: (0, 0), size: (0.0, 0.0), scale: 1.0, spread: None, rect: R::default() }
+        Self { layer, origin: (0, 0), size: (0.0, 0.0), scale: 1.0, zoom: 1.0, spread: None, rect: R::default() }
     }
 
     pub fn px(&self, logical: f32) -> f32 {
@@ -35,14 +36,31 @@ impl Frame {
     pub fn place(&mut self, work: RECT, scale: f32) {
         self.origin = (work.left, work.top);
         self.size = ((work.right - work.left) as f32, (work.bottom - work.top) as f32);
-        self.scale = scale;
+        self.scale = scale * self.zoom;
         self.spread = None;
         win::place(self.layer.hwnd, &work);
     }
 
     // The layer is over this work area at this scale
     pub fn is_on(&self, work: RECT, scale: f32) -> bool {
-        (work.left, work.top) == self.origin && ((work.right - work.left) as f32, (work.bottom - work.top) as f32) == self.size && scale == self.scale
+        (work.left, work.top) == self.origin
+            && ((work.right - work.left) as f32, (work.bottom - work.top) as f32) == self.size
+            && (scale * self.zoom - self.scale).abs() < 0.001 // (set_zoom's rounding)
+    }
+
+    // The pages' zoom changed (look::zoom): a panel on screen (`shape`) keeps its logical size and its top-left corner
+    pub fn set_zoom(&mut self, comp: &Comp, shape: Option<&Shape>, radius: f32) {
+        let k = look::zoom() / self.zoom;
+        if k == 1.0 {
+            return;
+        }
+        self.zoom = look::zoom();
+        self.scale *= k;
+        if let Some(shape) = shape {
+            let at = self.screen_rect(self.rect);
+            self.rect = self.inside(at.left as f32, at.top as f32, (self.rect.w * k).min(self.size.0), (self.rect.h * k).min(self.size.1));
+            self.land(comp, shape, radius);
+        }
     }
 
     // A panel rect in the layer's own coordinates (they differ from the monitor's while the layer spans them all)
@@ -68,10 +86,11 @@ impl Frame {
         R::new(x - l as f32, y - t as f32, w, h)
     }
 
-    // `from` with its edges (any of l, r, b) dragged dx, dy logical px, no smaller than `min` logical px and inside the
-    // work area
+    // `from` with its edges (any of l, r, b) dragged dx, dy screen CSS px (screenX, which a page's zoom doesn't change), no
+    // smaller than `min` logical px and inside the work area
     pub fn resized(&self, from: R, edges: &str, dx: f32, dy: f32, min: (f32, f32)) -> R {
-        resize(from, edges, (self.px(dx), self.px(dy)), (self.px(min.0), self.px(min.1)), self.size, self.px(MARGIN))
+        let screen = self.scale / self.zoom;
+        resize(from, edges, (dx * screen, dy * screen), (self.px(min.0), self.px(min.1)), self.size, self.px(MARGIN))
     }
 
     // Dragged to screen px (x, y), its top-left: its top `h` px stay inside the work area of the monitor under them, and
@@ -113,7 +132,7 @@ impl Frame {
         }
         self.origin = (work.left, work.top);
         self.size = size;
-        self.scale = scale;
+        self.scale = scale * self.zoom;
         win::move_to(self.layer.hwnd, &work);
         Some(screen)
     }

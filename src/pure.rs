@@ -2023,6 +2023,15 @@ pub struct Theme {
     flat: ([f32; 10], bool), // its settings object's Flat values and pillsInherit (with_flat), for as_flat
     // settings theme.pillColor (one for every kind; the caller sets it, parse leaves it None): none, the theme's own
     pub pill_color: Option<[u8; 3]>,
+    // RustyFiles' window colour (look.rs; the caller sets it, as pill_color): under every surface in place of the theme's
+    // own base, Flat's too
+    pub base: Option<Base>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Base {
+    pub rgb: [u8; 3],
+    pub light: bool, // black edges, and the note's floor is a light one
 }
 
 impl Default for Theme {
@@ -2056,7 +2065,7 @@ pub fn settings_mode(appearance: &str, windows_light: bool) -> &'static str {
 // so its text keeps 4.5:1 and its quiet text (notes.css --t3) 3:1 over any desktop, wallpaper or video, with nothing
 // sampled: its tint is raised to reach it. Liquid's sheen keeps at most NOTE_SHEEN of white: the stock 18 % over its top
 // lines leaves no tint that holds them. On a dark desktop a darker tint barely shows. tests/notes.test.js NOTE_GLASS
-// mirrors both.
+// mirrors both. On a light Base the same over a black desktop: never darker than 1 - NOTE_LEVEL.
 pub const NOTE_LEVEL: f32 = 0.25;
 pub const NOTE_SHEEN: f32 = 0.06;
 
@@ -2088,7 +2097,7 @@ impl Theme {
         let pills_inherit = value("pillsInherit") == Some(1.0);
         let name = [ThemeName::Clear, ThemeName::Acrylic, ThemeName::Liquid, ThemeName::Flat][n];
         let flat = if name == ThemeName::Flat { (values, pills_inherit) } else { Theme::parse("flat", (|_| None) as fn(&str) -> Option<f64>).flat };
-        Theme { name, values, pills_inherit, flat, pill_color: None }
+        Theme { name, values, pills_inherit, flat, pill_color: None, base: None }
     }
 
     // The same settings object's Flat values (theme.flat), for as_flat
@@ -2099,7 +2108,7 @@ impl Theme {
     // Flat in its own Flat values: what the theme wears where the desktop can't be blurred (comp.rs); the theme picked
     // stays this one
     pub fn as_flat(&self) -> Theme {
-        Theme { name: ThemeName::Flat, values: self.flat.0, pills_inherit: self.flat.1, flat: self.flat, pill_color: self.pill_color }
+        Theme { name: ThemeName::Flat, values: self.flat.0, pills_inherit: self.flat.1, ..*self }
     }
 
     // A value of the theme's; one it doesn't have is 0
@@ -2114,7 +2123,12 @@ impl Theme {
             // Over white: (1 - sheen) * (1 - a * (1 - tint)) + sheen <= NOTE_LEVEL. Flat is opaque already.
             let mut g = self.glass(Surface::Panel, scale);
             g.highlight = g.highlight.min(NOTE_SHEEN);
-            let least = (1.0 - NOTE_LEVEL) / ((1.0 - g.highlight) * (1.0 - g.tint[1] as f32 / 255.0));
+            let [_, r, green, b] = g.tint.map(|v| v as f32 / 255.0);
+            let least = if self.base.is_some_and(|b| b.light) {
+                (1.0 - NOTE_LEVEL) / r.min(green).min(b)
+            } else {
+                (1.0 - NOTE_LEVEL) / ((1.0 - g.highlight) * (1.0 - r.max(green).max(b)))
+            };
             g.tint[0] = g.tint[0].max((least.min(1.0) * 255.0).ceil() as u8);
             return g;
         }
@@ -2124,27 +2138,31 @@ impl Theme {
         // the pills' colour, inheriting or not (Flat keeps its hue and saturation at the pills' light)
         let color = self.pill_color.filter(|_| surface == Surface::Pill);
         let pct = |v: f32| (v / 100.0 * 255.0).round() as u8;
-        let edge = if light { 0 } else { 255 };
+        let edge = if light || self.base.is_some_and(|b| b.light) { 0 } else { 255 };
         let border = [pct(self.get("border")), edge, edge, edge];
         let shadow = self.get("shadow") / 100.0;
         if self.name == ThemeName::Flat {
             let l = self.get("light");
             let (h, s) = color.map_or((30.0, 3.0), hue_sat);
-            let [r, g, b] = if light { hsl(45.0, 23.0, 97.0 - (l - 11.0) / 2.0) } else { hsl(h, s, if pill { self.get("pillLight") } else { l }) };
+            let own = || if light { hsl(45.0, 23.0, 97.0 - (l - 11.0) / 2.0) } else { hsl(h, s, if pill { self.get("pillLight") } else { l }) };
+            let [r, g, b] = self.base.filter(|_| color.is_none()).map_or_else(own, |b| b.rgb);
             return Glass { tint: [255, r, g, b], frost: (0.0, 0.0), sat: 1.0, border, rim: 0.0, highlight: 0.0, shadow };
         }
         // A dark base colour, a light panel's its own; Clear's is black, its light panel at CLEAR_LIGHT
         let clear = self.name == ThemeName::Clear;
-        let [r, g, b] = if light {
-            [0xF5, 0xF3, 0xEE]
-        } else if let Some(c) = color {
+        let [r, g, b] = if let Some(c) = color {
             c
+        } else if let Some(base) = self.base {
+            base.rgb
+        } else if light {
+            [0xF5, 0xF3, 0xEE]
         } else if clear {
             [0, 0, 0]
         } else {
             [0x1E, 0x1D, 0x1C]
         };
-        let tint = if light && clear { CLEAR_LIGHT } else { self.get(if pill { "pillTint" } else { "tint" }) };
+        let bright = light || !pill && self.base.is_some_and(|b| b.light);
+        let tint = if bright && clear { CLEAR_LIGHT } else { self.get(if pill { "pillTint" } else { "tint" }) };
         let blur = self.get("blur").max(HOST_BLUR);
         let frost = (1.0, (blur * blur - HOST_BLUR * HOST_BLUR).sqrt() * scale);
         Glass {

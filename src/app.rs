@@ -5,18 +5,21 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::{Path, PathBuf},
     rc::Rc,
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel};
 use windows::{
+    core::w,
     Win32::{
         Foundation::{HWND, RECT},
         UI::{
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
             WindowsAndMessaging::{
-                GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SM_SWAPBUTTON, WS_EX_NOACTIVATE,
+                GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic, IsWindow, IsWindowVisible, MessageBoxW, SetForegroundWindow, IDYES,
+                MB_ICONINFORMATION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, SM_SWAPBUTTON, WS_EX_NOACTIVATE,
             },
         },
     },
@@ -29,7 +32,7 @@ use crate::{
     clip_panel::ClipPanel,
     comp::{Comp, Ghosts, Shape, R},
     core::{self, bookmarks::ring::Typed, voice, CoreMsg, UiEvent},
-    icons,
+    icons, look,
     notes::Notes,
     pure::{self, Surface},
     settings::Settings,
@@ -132,8 +135,6 @@ const VOL_OUT: u32 = 200;
 const SONG_PILL_IN: (u32, u32) = (220, 60);
 const SONG_TRAY_IN: (u32, u32) = (240, 80);
 const SONG_SLIDE: f32 = 24.0;
-
-const PRIMARY: pure::palette::Rgb = pure::palette::ACCENT; // a hovered pill without a color of its own
 
 pub enum Msg {
     PillClicked(usize),
@@ -552,10 +553,10 @@ impl Look {
             // missing or broken: no icon
             look.img = attach::icon(std::path::Path::new(file), px);
         } else if let Some(logo) = icons::get(name) {
-            (look.path, look.color) = (logo.path, logo.color);
+            (look.path, look.color) = (logo.path, look::mark(logo.color));
         } else if let Some((path, filled)) = icons::prefixed(name) {
             // Lucide and Tabler stroked like the library; a brand mark filled in the label's ink, not its brand colour
-            (look.path, look.color, look.stroke) = (path, ink(pure::palette::T1), !filled);
+            (look.path, look.color, look.stroke) = (path, look::t1(), !filled);
         } else if let Some(path) = icons::library(name) {
             (look.path, look.stroke) = (path, true);
         }
@@ -1825,6 +1826,7 @@ impl App {
         if self.quit_by.is_some() {
             return;
         }
+        look::stop();
         core::tray::remove();
         core::emit(UiEvent::Exit);
         core::answers::stop_all();
@@ -1837,8 +1839,7 @@ impl App {
     // pill: a right click on a ring pill asked for its editor
     pub fn open_settings(&mut self, pill: Option<&str>) {
         if !self.settings.open(pill.filter(|p| !p.is_empty())) {
-            self.hud("Settings needs the WebView2 Runtime", 4000);
-            win::open_external("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
+            offer_webview2();
         }
     }
 
@@ -1918,10 +1919,35 @@ impl App {
     }
 
     // Every surface's glass follows settings theme; what's on screen takes a new one at once (an open ring keeps its own
-    // until it closes). The Settings window has no glass: it follows settings appearance (Settings::set_mode).
+    // until it closes). The Settings window has no glass: it follows settings appearance (Settings::set_mode). In the copy
+    // of RustyFiles' store its look comes first, unless settings rustyfilesLook is off (look.rs).
     pub fn set_theme(&mut self, settings: &Value) {
+        if look::sync(settings) {
+            self.relook(settings);
+        } else {
+            self.dress(settings);
+        }
+    }
+
+    // RustyFiles' look came, changed or went: its colours, font and text size on the native windows, its glass, and the
+    // open pages. A held ring keeps its pills' own colours until it closes.
+    pub fn relook(&mut self, settings: &Value) {
+        look::paint(&self.ui);
+        self.dress(settings);
+        self.restyle_rings();
+        self.answer.relook(&self.comp, core::answers::panel_theme(settings));
+        self.notes.relook(&self.comp);
+        self.clip.relook(&self.comp);
+        self.settings.relook();
+        if self.status.is_some() {
+            self.show_status_text(&self.ui.get_status_text(), self.ui.get_status_busy());
+        }
+    }
+
+    fn dress(&mut self, settings: &Value) {
         self.settings.set_mode(settings);
-        let changed = self.comp.set_theme(theme_of(&settings["theme"]).unwrap_or_default());
+        let theme = look::current().map(|l| l.theme()).or_else(|| theme_of(&settings["theme"])).unwrap_or_default();
+        let changed = self.comp.set_theme(theme);
         // A bar or status pill in its pill's named look takes that look's edits, or Global once the pill wears none
         let worn = self.prompt.iter().map(|p| (&p.id, &p.shape)).chain(self.status.iter().map(|s| (&s.pill, &s.shape)));
         for (pill, s) in worn {
@@ -1962,6 +1988,11 @@ impl App {
         }
         self.settings.set_no_blur(self.comp.no_blur());
         self.restyle_shown();
+        self.restyle_rings();
+        true
+    }
+
+    fn restyle_rings(&mut self) {
         let comp = &self.comp;
         let parents = self.parents.iter_mut().map(|p| (p.ring.leaving, false, &mut p.ring));
         for (lit, back_lit, ring) in self.ring.as_mut().map(|r| (r.hovered, r.back_hot, r)).into_iter().chain(parents) {
@@ -1980,7 +2011,6 @@ impl App {
                 }
             }
         }
-        true
     }
 
     fn show_ring(&mut self, v: &Value) {
@@ -2061,10 +2091,13 @@ impl App {
         let specs: Vec<&Value> = v["items"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
         // settings rings[].look: formation, pill size, gap, distance, middle (pure::ring_layout); the glass is the theme's
         let l = &v["look"];
-        let ring_look = pure::RingLook {
+        let mut ring_look = pure::RingLook {
             middle: pure::Middle::parse(l["middle"].as_str().unwrap_or("")),
             ..pure::RingLook::parse(l["formation"].as_str().unwrap_or(""), l["w"].as_f64(), l["h"].as_f64(), l["gap"].as_f64(), l["distance"].as_f64())
         };
+        // Its pills grow with a larger text (RustyFiles' look), so the names keep their room
+        let grown = look::zoom().max(1.0);
+        (ring_look.w, ring_look.h) = (ring_look.w * grown, ring_look.h * grown);
         let sphere = ring_look.formation == pure::Formation::Sphere;
         // A sphere opens on its own (sphere_tick) and closes as Spring does: drawn back into the cursor; under reduced
         // motion any ring only fades in and out in place (Still)
@@ -2237,7 +2270,7 @@ impl App {
                 let _ = self.comp.bare(&shape, true, 0);
             }
             let (x, y, w, h) = self.to_logical(rect);
-            let (r, g, b) = spec["color"].as_str().and_then(hex_rgb).unwrap_or(PRIMARY);
+            let (r, g, b) = spec["color"].as_str().and_then(hex_rgb).unwrap_or_else(look::accent);
             let label = SharedString::from(spec["label"].as_str().unwrap_or(""));
             let rtl = pure::rtl(&label);
             // A sphere's disc shows only its icon (sized by sphere_tick); its name is the caption's
@@ -2325,7 +2358,7 @@ impl App {
             if bare {
                 let _ = self.comp.bare(&shape, true, 0);
             }
-            let (r, g, b) = PRIMARY;
+            let (r, g, b) = look::accent();
             Some(Item {
                 id: String::new(),
                 prompt: String::new(),
@@ -5445,13 +5478,35 @@ fn hex_rgb(s: &str) -> Option<(u8, u8, u8)> {
 const HOT_TINT: f32 = 0.30;
 const DWELL_TINT: f32 = 0.55;
 // A settings theme object (settings theme, a named look's theme, the ring command's glass) as pure::Theme, with its Flat
-// values for where the desktop can't be blurred (Theme::as_flat); none: None
+// values for where the desktop can't be blurred (Theme::as_flat); none: None. In RustyFiles' look it stands on that look's
+// window colour, as the text on it is that look's
 fn theme_of(t: &Value) -> Option<pure::Theme> {
     let name = t.is_object().then(|| t["name"].as_str().unwrap_or(""))?;
     let read = |n: &str, k: &str| t[n][k].as_f64().or(t[n][k].as_bool().map(f64::from));
     let mut theme = pure::Theme::parse(name, |k| read(name, k)).with_flat(|k| read("flat", k));
     theme.pill_color = t["pillColor"].as_str().and_then(hex_rgb).map(|(r, g, b)| [r, g, b]);
+    theme.base = look::current().map(|l| l.base());
     Some(theme)
+}
+
+// Settings had no WebView2 to show it in. The installer gets the runtime; the ZIP of RustyFiles' store can't, so the first
+// thing a new user would see is this question. One at a time, on a worker: it waits for its answer (N1)
+fn offer_webview2() {
+    static ASKING: AtomicBool = AtomicBool::new(false);
+    if ASKING.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let started = core::spawn_job("webview2", || {
+        let text = w!("Rondell shows Settings, notes and the chat panel with Microsoft's WebView2 Runtime. It isn't on this PC, or it didn't start.\n\nOpen Microsoft's download page? Afterwards, open Settings again from Rondell's icon near the clock.");
+        let flags = MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST;
+        if unsafe { MessageBoxW(None, text, w!("Rondell"), flags) } == IDYES {
+            win::open_external("https://developer.microsoft.com/microsoft-edge/webview2/consumer/");
+        }
+        ASKING.store(false, Ordering::Relaxed);
+    });
+    if !started {
+        ASKING.store(false, Ordering::Relaxed);
+    }
 }
 
 fn hot_tint(rest: Color, r: u8, g: u8, b: u8, tint: f32) -> Color {
@@ -5472,13 +5527,6 @@ struct FindView {
     more: Option<usize>,
     note: [String; 3],
 }
-
-const fn ink((r, g, b): pure::palette::Rgb) -> slint::Color {
-    slint::Color::from_rgb_u8(r, g, b)
-}
-const NAME_MARK: slint::Color = ink(pure::palette::T1); // the query's words in a name (the rest t2)
-const SNIPPET_INK: slint::Color = ink(pure::palette::T2); // the file's text (where / when: t3)
-const SNIPPET_MARK: slint::Color = ink(pure::palette::T1); // its words
 
 fn find_view(data: &Value) -> FindView {
     use crate::core::files::query;
@@ -5504,6 +5552,7 @@ fn find_view(data: &Value) -> FindView {
         _ => Default::default(),
     };
     let band = |pre: String, part: String, ink| Band { pre: pre.into(), part: part.into(), ink };
+    let (t1, t2) = (look::t1(), look::t2()); // t1: the query's words, in a name and in the file's text (t2; where / when: t3)
     let mut rows = Vec::new();
     let mut paths = Vec::new();
     let mut dirs = Vec::new();
@@ -5511,7 +5560,7 @@ fn find_view(data: &Value) -> FindView {
     let typed = query::terms(data["query"].as_str().unwrap_or(""));
     for a in apps {
         let name = s(a, "name");
-        let marks: Vec<Band> = query::marks(&name, &typed).into_iter().map(|(pre, part)| band(pre, part, NAME_MARK)).collect();
+        let marks: Vec<Band> = query::marks(&name, &typed).into_iter().map(|(pre, part)| band(pre, part, t1)).collect();
         let glyph = if a["kind"] == "setting" { "settings" } else { "app-window" };
         rows.push(FileRow {
             name: name.into(),
@@ -5525,15 +5574,15 @@ fn find_view(data: &Value) -> FindView {
     }
     for f in files {
         let (name, meta, snippet) = (s(f, "name"), s(f, "meta"), s(f, "snippet"));
-        let marks: Vec<Band> = query::marks(&name, &terms).into_iter().map(|(pre, part)| band(pre, part, NAME_MARK)).collect();
+        let marks: Vec<Band> = query::marks(&name, &terms).into_iter().map(|(pre, part)| band(pre, part, t1)).collect();
         // One line: where / when / size, then the text in a lighter ink with its words lighter still
         let mut bands = Vec::new();
         let line = if snippet.is_empty() {
             meta
         } else {
             let lead = format!("{meta} · ");
-            bands.push(band(lead.clone(), snippet.clone(), SNIPPET_INK));
-            bands.extend(query::marks(&snippet, &terms).into_iter().map(|(pre, part)| band(format!("{lead}{pre}"), part, SNIPPET_MARK)));
+            bands.push(band(lead.clone(), snippet.clone(), t2));
+            bands.extend(query::marks(&snippet, &terms).into_iter().map(|(pre, part)| band(format!("{lead}{pre}"), part, t1)));
             format!("{lead}{snippet}")
         };
         rows.push(FileRow {
@@ -5583,7 +5632,7 @@ fn peek_rect(bar: R, size: (f32, f32), w: f32, h: f32, gap: f32, margin: f32) ->
 // A text's preview lines with the query's words marked (t1 over the lines' t2, as a row's text)
 fn peek_lines(lines: &[String], terms: &[String]) -> Vec<PeekLine> {
     use crate::core::files::query;
-    let band = |(pre, part): (String, String)| Band { pre: pre.into(), part: part.into(), ink: SNIPPET_MARK };
+    let band = |(pre, part): (String, String)| Band { pre: pre.into(), part: part.into(), ink: look::t1() };
     lines
         .iter()
         .map(|l| PeekLine { text: l.into(), marks: ModelRc::new(VecModel::from(query::marks(l, terms).into_iter().map(band).collect::<Vec<_>>())) })
@@ -7698,7 +7747,8 @@ mod tests {
                 });
             }
             // each glass and its tint (the hovered arrow's as hover_tick tints it)
-            let lit = hot_tint(rest, PRIMARY.0, PRIMARY.1, PRIMARY.2, HOT_TINT);
+            let (r, g, b) = look::accent();
+            let lit = hot_tint(rest, r, g, b, HOT_TINT);
             let shapes: Vec<((f32, f32, f32, f32), Color)> =
                 pills.iter().enumerate().map(|(i, p)| ((p.x, p.y, p.w, p.h), if hot && i == pos.len() { lit } else { rest })).collect();
             ui.set_pills(slint::ModelRc::new(slint::VecModel::from(pills)));
@@ -7795,9 +7845,9 @@ mod tests {
     // Where the desktop can't be blurred (win::blur_off) the glass wears Flat in the theme's Flat values (Comp::worn_as):
     // each stock glass theme's text ring, a pill hovered in Claude's colour, and the Find files bar, rendered offscreen
     // like find_bar_shots over a dark stand-in desktop, blurred under the theme's glass ("Blur", left) and in stock Flat
-    // ("No blur", right). Run
+    // ("No blur", right). The same in RustyFiles' looks (look.rs), with a status pill. Run
     //   RONDELL_SHOTS=<dir> cargo test noblur_shots -- --ignored
-    // for <dir>/noblur-clear.png, -acrylic.png and -liquid.png
+    // for <dir>/noblur-clear.png, -acrylic.png, -liquid.png, -dark.png, -light.png and -black.png
     #[test]
     #[ignore]
     fn noblur_shots() {
@@ -7827,9 +7877,8 @@ mod tests {
         ui.set_icon_check(icon("check"));
         ui.set_icon_eye(icon("eye"));
         const M: f32 = 24.0;
-        const TOP: f32 = 40.0; // the label's strip
+        const TOP: f32 = 56.0; // the label's and the status pill's strip
         const HOVERED: usize = 2;
-        let claude = (0xD9, 0x77, 0x57);
         let names = [("Summarize", "type"), ("Translate", "globe"), ("Ask Claude", ""), ("Reply", "chat-bubble"), ("Copy", "copy"), ("Explain", "light-bulb")];
         let look = pure::RingLook::default();
         let centres = pure::ring_layout(&[look.w; 6], &look);
@@ -7855,6 +7904,7 @@ mod tests {
         let list = find_list_h(view.rows.len(), view.more.is_some(), !view.note[0].is_empty());
         let (w, h) = (BAR_W + 2.0 * M, TOP + ring_h + BAR_H + list + M);
         let bar = R::new(M, TOP + ring_h, BAR_W, BAR_H + list);
+        let status = R::new(w - M - 180.0, 8.0, 180.0, PILL_H);
         let pills: Vec<R> = centres.iter().map(|&(dx, dy)| R::centered(w / 2.0 + dx, TOP + ring_h / 2.0 + dy, look.w, look.h)).collect();
         // A dark desktop: a gradient with soft glows (what the blur leaves under the glass), and sharp lights and lines
         // that show only beside it
@@ -7894,19 +7944,18 @@ mod tests {
         };
         let argb = |c: Color| [c.A, c.R, c.G, c.B];
         // One half: (RGBA, w, h) as wide as the bar and its margins
-        let half = |theme: pure::Theme, label: &str| -> Vec<u8> {
+        let half = |theme: pure::Theme, label: &str, hue: (u8, u8, u8)| -> Vec<u8> {
             let (pg, bg) = (theme.glass(Surface::Pill, 1.0), theme.glass(Surface::Panel, 1.0));
             // As show_ring and hover_tick tint it (Comp::tint_of, hot_tint, Comp::tint)
             let rest = pg.tint;
-            let hot = argb(hot_tint(Color { A: rest[0], R: rest[1], G: rest[2], B: rest[3] }, claude.0, claude.1, claude.2, HOT_TINT));
+            let hot = argb(hot_tint(Color { A: rest[0], R: rest[1], G: rest[2], B: rest[3] }, hue.0, hue.1, hue.2, HOT_TINT));
             let mut glass: Vec<(R, f32, [u8; 4], [u8; 4], pure::Glass)> = pills
                 .iter()
                 .enumerate()
-                .map(|(i, r)| {
-                    (*r, r.h / 2.0, if i == HOVERED { hot } else { rest }, if i == HOVERED { [0x73, claude.0, claude.1, claude.2] } else { pg.border }, pg)
-                })
+                .map(|(i, r)| (*r, r.h / 2.0, if i == HOVERED { hot } else { rest }, if i == HOVERED { [0x73, hue.0, hue.1, hue.2] } else { pg.border }, pg))
                 .collect();
             glass.push((bar, PANEL_RADIUS, bg.tint, bg.border, bg));
+            glass.push((status, status.h / 2.0, rest, pg.border, pg));
             let (iw, ih) = (w as usize, h as usize);
             window.set_size(slint::PhysicalSize::new(iw as u32, ih as u32));
             let mut shown: Vec<Pill> = pills
@@ -7931,6 +7980,13 @@ mod tests {
             shown.push(Pill { x: M, y: 6.0, w: 260.0, h: 28.0, label: label.into(), fade: 1.0, scale: 1.0, ..Default::default() });
             ui.set_pills(ModelRc::new(VecModel::from(shown)));
             ui.set_pills_shown(true);
+            ui.set_status_x(status.x);
+            ui.set_status_y(status.y);
+            ui.set_status_w(status.w);
+            ui.set_status_h(status.h);
+            ui.set_status_text("Improving…".into());
+            ui.set_status_busy(true);
+            ui.set_status_shown(true);
             let view = find_view(&files);
             ui.set_peek_on(true);
             ui.set_peek_shown(false);
@@ -8013,14 +8069,21 @@ mod tests {
             let i = (r.cy() as usize * iw + (r.x + 6.0) as usize) * 4;
             [img[i], img[i + 1], img[i + 2]]
         };
-        for (name, title) in [("clear", "Clear"), ("acrylic", "Acrylic"), ("liquid", "Liquid")] {
-            let theme = pure::Theme::parse(name, |_| None);
-            let (blur, solid) = (half(theme, &format!("{title} · Blur")), half(theme.as_flat(), &format!("{title} · No blur")));
+        for (name, title) in [("clear", "Clear"), ("acrylic", "Acrylic"), ("liquid", "Liquid"), ("dark", "Dark"), ("light", "Light"), ("black", "Black")] {
+            let own = ["clear", "acrylic", "liquid"].contains(&name);
+            let (theme, hue) = if own {
+                (pure::Theme::parse(name, |_| None), (0xD9, 0x77, 0x57))
+            } else {
+                let theme = crate::look::tests::wear(name);
+                crate::look::paint(&ui);
+                (theme, crate::look::accent())
+            };
+            let (blur, solid) = (half(theme, &format!("{title} · Blur"), hue), half(theme.as_flat(), &format!("{title} · No blur"), hue));
             let (a, b) = (at(&solid, &pills[0]), at(&solid, &pills[3]));
             assert!(a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 1), "{name}: no blur shows nothing through: {a:?} {b:?}");
-            assert!(a.iter().all(|c| *c > 0x20), "{name}: no blur isn't black: {a:?}");
+            assert!(!own || a.iter().all(|c| *c > 0x20), "{name}: no blur isn't black: {a:?}");
             let (a, b) = (at(&blur, &pills[0]), at(&blur, &pills[3]));
-            assert!(a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 4), "{name}: blur shows the desktop through: {a:?} {b:?}");
+            assert!(name == "black" || a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > 4), "{name}: blur shows the desktop through: {a:?} {b:?}");
             // Side by side, 2 px apart
             let gap = 2;
             let mut img = Vec::with_capacity((2 * iw + gap) * ih * 4);
@@ -8077,7 +8140,8 @@ mod tests {
         let subs = [("Mail", "mail"), ("Calendar", "calendar"), ("Music", "music-double-note"), ("Camera", "camera"), ("Map", "map")];
         let g = pure::Theme::default().glass(Surface::Pill, 1.0);
         let rest = Color { A: g.tint[0], R: g.tint[1], G: g.tint[2], B: g.tint[3] };
-        let lit = hot_tint(rest, PRIMARY.0, PRIMARY.1, PRIMARY.2, HOT_TINT);
+        let (r, g, b) = look::accent();
+        let lit = hot_tint(rest, r, g, b, HOT_TINT);
         // (lw × lh logical px) a parent laid out by `look` round (cx, cy), its pill `folder` opening `sub` sub pills of
         // `sub_w` beside it, the pointer `at` px out from the folder's centre the way from the parent's centre
         let shot = |(lw, lh): (f32, f32), look: &pure::RingLook, (cx, cy): (f32, f32), widths: &[f32], folder: usize, sub: usize, sub_w: f32| {
@@ -9033,7 +9097,7 @@ mod tests {
         ui.set_icon_mic_warn(icon("microphone-warning"));
         ui.set_icon_check(icon("check"));
         let label = ShotLabel::new().unwrap();
-        label.set_ink(ink(pure::palette::T2));
+        label.set_ink(look::t2());
         // A row: the label in a 196 px column, 24 px, the bar
         const LABEL_W: f32 = 196.0;
         const BAR_X: f32 = 48.0 + LABEL_W + 24.0;

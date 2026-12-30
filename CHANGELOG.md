@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.1.0 (2026-12-31)
+
+Rondell can now be an add-on of the file manager RustyFiles.
+
+- As an add-on, Rondell follows RustyFiles' theme, colors, font, text size and glass, and changes with it. **Follow RustyFiles** in Settings, Theme, turns that off.
+- RustyFiles updates and removes the add-on. An update takes over from the running version the next time you open Rondell. Removing it also removes its **Start with Windows** shortcut and the `rondell://` link. Your settings, notes and answers stay.
+- A PC without Microsoft's WebView2 Runtime now gets a clear question instead of a short note.
+- Rondell itself no longer needs Microsoft's Visual C++ runtime. The built-in models still do.
+
 ## 1.0.0 (2026-12-30)
 
 The first public version.

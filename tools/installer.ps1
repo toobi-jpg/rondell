@@ -2,6 +2,7 @@
 #   RondellApp-win-Setup.exe          installs for one Windows user, into %LOCALAPPDATA%\RondellApp, without admin rights
 #   RondellApp-<version>-full.nupkg   the package that installed copies update themselves with (src/update.rs)
 #   releases.win.json                 the feed that names it; services.json's updateFeedUrl is the address of its folder
+#   rondell-<version>-x64.zip         the same rondell.exe for RustyFiles' add-on store (docs/rustyfiles.md)
 #   notes.md                          the release's text: its part of CHANGELOG.md, and the installer's SHA-256
 #
 #   powershell -ExecutionPolicy Bypass -File tools/installer.ps1
@@ -26,17 +27,20 @@ try {
     if (-not $part.Success) { Fail "CHANGELOG.md has no part for $version" }
 
     # The exe names its source files (a panic's place): without the folders of the PC that builds it
-    $env:CARGO_ENCODED_RUSTFLAGS = ("--remap-path-prefix=$env:USERPROFILE=~", "--remap-path-prefix=$root=.") -join [char]31
+    # The C++ runtime is linked in: the ZIP has no installer that could fetch it, and the exe loads its DLLs from System32 only
+    $env:CARGO_ENCODED_RUSTFLAGS = ("--remap-path-prefix=$env:USERPROFILE=~", "--remap-path-prefix=$root=.", '-Ctarget-feature=+crt-static') -join [char]31
     cargo build --release --locked
     if ($LASTEXITCODE) { Fail 'cargo build' }
     $exe = Join-Path $target 'release\rondell.exe'
+
+    $latin = [Text.Encoding]::GetEncoding(28591)
+    $built = $latin.GetString([IO.File]::ReadAllBytes($exe))
+    if ($built.Contains('VCRUNTIME140')) { Fail 'the exe needs the C++ runtime DLLs: it was not linked in' }
 
     # build.rs sees a services.json only from its next run on: an exe built before the file was there lacks its values,
     # and would ship without updates
     $online = $false
     if (Test-Path services.json) {
-        $latin = [Text.Encoding]::GetEncoding(28591)
-        $built = $latin.GetString([IO.File]::ReadAllBytes($exe))
         foreach ($p in (Get-Content -Raw -Encoding UTF8 services.json | ConvertFrom-Json).PSObject.Properties) {
             $value = "$($p.Value)".Trim()
             if ($value -and -not $built.Contains($latin.GetString([Text.Encoding]::UTF8.GetBytes($value)))) {
@@ -68,11 +72,20 @@ try {
     $setup = Join-Path $out "$packId-win-Setup.exe"
     if ($LASTEXITCODE -or -not (Test-Path $setup)) { Fail 'vpk pack' }
 
+    # RustyFiles' store wants <id>.exe at the ZIP's top level. The DLLs beside it are for the built-in models' llama-server
+    # (src/core/builtin/server.rs clean_env), from Visual Studio's redistributable files
+    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -all -products * -find 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140.dll'
+    $crt = $vs | Sort-Object { (Get-Item $_).VersionInfo.FileVersionRaw } | Select-Object -Last 1
+    if (-not $crt) { Fail "Visual Studio's C++ redistributable files weren't found" }
+    $dlls = 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll' | ForEach-Object { Join-Path (Split-Path $crt) $_ }
+    $zip = Join-Path $out "rondell-$version-x64.zip"
+    Compress-Archive -LiteralPath (@($exe) + $dlls) -DestinationPath $zip -CompressionLevel Optimal
+
     $sum = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
     $notes = @"
 $($part.Groups[1].Value.Trim())
 
-Download ``$packId-win-Setup.exe`` and start it. Windows warns you, because the installer isn't signed: click **More info**, then **Run anyway**. The ``.nupkg`` and ``.json`` files are for Rondell's own updates.
+Download ``$packId-win-Setup.exe`` and start it. Windows warns you, because the installer isn't signed: click **More info**, then **Run anyway**. The ``.nupkg`` and ``.json`` files are for Rondell's own updates, and the ``.zip`` is for RustyFiles' add-on store.
 
 SHA-256 of ``$packId-win-Setup.exe``: ``$sum``
 "@
@@ -82,6 +95,7 @@ SHA-256 of ``$packId-win-Setup.exe``: ``$sum``
     if (-not $online) { Write-Output "No updateFeedUrl in services.json: what this installs never updates itself" }
     Write-Output "INSTALLER OK $version, $mb MB, SHA-256 $sum"
     Write-Output $setup
+    Write-Output "$zip ($((Get-Item $zip).Length) bytes, SHA-256 $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()))"
 } finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $null
     Pop-Location

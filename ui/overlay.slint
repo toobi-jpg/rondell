@@ -6,10 +6,13 @@ import "fonts/geist-wght.ttf";
 // Every colour is a token (tests/tokens-native.test.js)
 import { Ink } from "tokens.slint";
 
-// Geist drawn at 96 % (Settings' size-adjust), so its x-height suits the sizes these windows were set at
-global Type {
-    out property <float> k: 0.96;
+// Geist drawn at 96 % (Settings' size-adjust), so its x-height suits the sizes these windows were set at. look.rs sets
+// RustyFiles' font and text size here, and its colours in Ink
+export global Type {
+    in-out property <float> k: 0.96;
+    in-out property <string> family: "Geist";
 }
+export { Ink }
 
 export struct Pill {
     x: length,
@@ -1346,7 +1349,7 @@ export component Overlay inherits Window {
     no-frame: true;
     always-on-top: true;
     background: transparent;
-    default-font-family: "Geist";
+    default-font-family: Type.family;
     default-font-weight: 500;
 
     // Draws nothing: moved, it repaints its old and new box (app.rs update_region, pure::repaint_box), so a part new to
@@ -2571,7 +2574,7 @@ export component PanelHeader inherits Window {
     no-frame: true;
     always-on-top: true;
     background: transparent;
-    default-font-family: "Geist";
+    default-font-family: Type.family;
 
     Rectangle {
         opacity: root.shown ? 1 : 0;

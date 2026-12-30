@@ -1,0 +1,84 @@
+{
+  "black": {
+    "css": ":root:root:root {\n  color-scheme: dark;\n  --t1: #fffffff0;\n  --t2: #ffffffb3;\n  --t3: #ffffff75;\n  --note-t2: #ffffffb3;\n  --note-t3: #ffffff75;\n  --hot: #fffffff0;\n  --accent: #db9fe5;\n  --accent-h: #dfabe8;\n  --accent-p: #e4b6eb;\n  --on-accent: #151016;\n  --accent-soft: #db9fe51f;\n  --accent-text: #db9fe5;\n  --teal-sel: #db9fe52e;\n  --teal-rim: #db9fe599;\n  --s0: #101010;\n  --s1: #101010;\n  --s2: #101010;\n  --s3: #ffffff0f;\n  --s4: #ffffff16;\n  --hover: #ffffff0f;\n  --sel: #ffffff16;\n  --hair: #ffffff12;\n  --line: #ffffff14;\n  --rim: #ffffff14;\n  --pill-edge: #ffffff14;\n  --grp-rim: #ffffff12;\n  --insp-bg: #ffffff0f;\n  --chip: #101010;\n  --pop: #101010;\n  --sheet-bg: #101010;\n  --bar-base: #000000;\n  --win-tint: #000000;\n  --sky-veil: #000000;\n  --sky-bg: #000000;\n  --canvas-glass: #000000b3;\n  --danger: #ff99a4;\n  --danger-ink: #ff99a4;\n  --bg: #000000;\n  --ring: #000000;\n  --surface: #ffffff0f;\n  --surface-2: #ffffff1a;\n  --border: #ffffff14;\n  --text: #fffffff0;\n  --text-2: #ffffffb3;\n  --text-3: #ffffff75;\n  --placeholder: #ffffff75;\n  --accent-hover: #dfabe8;\n  --accent-press: #e4b6eb;\n  --field: #ffffff0f;\n  --composer: #101010e6;\n  --font: \"Segoe UI Variable Text\", \"Geist\", \"Segoe UI Variable Text\", \"Segoe UI\", \"Yu Gothic UI\", \"Microsoft YaHei UI\", \"Malgun Gothic\", system-ui, sans-serif;\n  --sans: \"Segoe UI Variable Text\", \"Geist\", system-ui, sans-serif;\n  --look-size: 1;\n}\n.rpill, .gl, .lk-stage, .name-tag, .sph-cap, .mode-card > span:has(> svg.art.on-dark) { color-scheme: dark; }\n",
+    "look": {
+      "accent": "#db9fe5",
+      "base": [
+        0,
+        0,
+        0
+      ],
+      "light": false,
+      "theme": {
+        "flat": {
+          "border": 8.0,
+          "light": 10.0,
+          "pillLight": 15.0,
+          "pillsInherit": false,
+          "shadow": 30.0
+        },
+        "name": "flat"
+      }
+    }
+  },
+  "dark": {
+    "css": ":root:root:root {\n  color-scheme: dark;\n  --t1: #fffffff0;\n  --t2: #ffffffb3;\n  --t3: #ffffff75;\n  --note-t2: #ffffffb3;\n  --note-t3: #ffffff75;\n  --hot: #fffffff0;\n  --accent: #db9fe5;\n  --accent-h: #dfabe8;\n  --accent-p: #e4b6eb;\n  --on-accent: #151016;\n  --accent-soft: #db9fe51f;\n  --accent-text: #db9fe5;\n  --teal-sel: #db9fe52e;\n  --teal-rim: #db9fe599;\n  --s0: #2c2c2c;\n  --s1: #2c2c2c;\n  --s2: #2c2c2c;\n  --s3: #ffffff0f;\n  --s4: #ffffff16;\n  --hover: #ffffff0f;\n  --sel: #ffffff16;\n  --hair: #ffffff12;\n  --line: #ffffff14;\n  --rim: #ffffff14;\n  --pill-edge: #ffffff14;\n  --grp-rim: #ffffff12;\n  --insp-bg: #ffffff0f;\n  --chip: #2c2c2c;\n  --pop: #2c2c2c;\n  --sheet-bg: #2c2c2c;\n  --bar-base: #202020;\n  --win-tint: #202020;\n  --sky-veil: #202020;\n  --sky-bg: #202020;\n  --canvas-glass: #202020b3;\n  --danger: #ff99a4;\n  --danger-ink: #ff99a4;\n  --bg: #202020;\n  --ring: #202020;\n  --surface: #ffffff0f;\n  --surface-2: #ffffff1a;\n  --border: #ffffff14;\n  --text: #fffffff0;\n  --text-2: #ffffffb3;\n  --text-3: #ffffff75;\n  --placeholder: #ffffff75;\n  --accent-hover: #dfabe8;\n  --accent-press: #e4b6eb;\n  --field: #ffffff0f;\n  --composer: #2c2c2ce6;\n  --font: \"Segoe UI Variable Text\", \"Geist\", \"Segoe UI Variable Text\", \"Segoe UI\", \"Yu Gothic UI\", \"Microsoft YaHei UI\", \"Malgun Gothic\", system-ui, sans-serif;\n  --sans: \"Segoe UI Variable Text\", \"Geist\", system-ui, sans-serif;\n  --look-size: 1;\n}\n.rpill, .gl, .lk-stage, .name-tag, .sph-cap, .mode-card > span:has(> svg.art.on-dark) { color-scheme: dark; }\n",
+    "look": {
+      "accent": "#db9fe5",
+      "base": [
+        32,
+        32,
+        32
+      ],
+      "light": false,
+      "theme": {
+        "acrylic": {
+          "blur": 30.0,
+          "border": 8.0,
+          "pillTint": 55.0,
+          "pillsInherit": false,
+          "sat": 110.0,
+          "tint": 70.0
+        },
+        "flat": {
+          "border": 8.0,
+          "light": 10.0,
+          "pillLight": 15.0,
+          "pillsInherit": false,
+          "shadow": 30.0
+        },
+        "name": "acrylic"
+      }
+    }
+  },
+  "light": {
+    "css": ":root:root:root {\n  color-scheme: light;\n  --t1: #000000e4;\n  --t2: #0000009e;\n  --t3: #00000072;\n  --note-t2: #0000009e;\n  --note-t3: #00000072;\n  --hot: #000000e4;\n  --accent: #0067c0;\n  --accent-h: #005ba9;\n  --accent-p: #004e92;\n  --on-accent: #ffffff;\n  --accent-soft: #0067c01f;\n  --accent-text: #0067c0;\n  --teal-sel: #0067c02e;\n  --teal-rim: #0067c099;\n  --s0: #ffffffb3;\n  --s1: #ffffffb3;\n  --s2: #ffffffb3;\n  --s3: #00000009;\n  --s4: #0000000f;\n  --hover: #00000009;\n  --sel: #0000000f;\n  --hair: #0000000f;\n  --line: #0000000f;\n  --rim: #0000000f;\n  --pill-edge: #0000000f;\n  --grp-rim: #0000000f;\n  --insp-bg: #00000009;\n  --chip: #fbfbfb;\n  --pop: #fbfbfb;\n  --sheet-bg: #fbfbfb;\n  --bar-base: #f3f3f3;\n  --win-tint: #f3f3f3;\n  --sky-veil: #f3f3f3;\n  --sky-bg: #f3f3f3;\n  --canvas-glass: #f3f3f3b3;\n  --danger: #c42b1c;\n  --danger-ink: #c42b1c;\n  --bg: #f3f3f3;\n  --ring: #f3f3f3;\n  --surface: #00000009;\n  --surface-2: #00000006;\n  --border: #0000000f;\n  --text: #000000e4;\n  --text-2: #0000009e;\n  --text-3: #00000072;\n  --placeholder: #00000072;\n  --accent-hover: #005ba9;\n  --accent-press: #004e92;\n  --field: #00000009;\n  --composer: #fbfbfbe6;\n  --font: \"Segoe UI Variable Text\", \"Geist\", \"Segoe UI Variable Text\", \"Segoe UI\", \"Yu Gothic UI\", \"Microsoft YaHei UI\", \"Malgun Gothic\", system-ui, sans-serif;\n  --sans: \"Segoe UI Variable Text\", \"Geist\", system-ui, sans-serif;\n  --look-size: 1;\n}\n.rpill, .gl, .lk-stage, .name-tag, .sph-cap, .mode-card > span:has(> svg.art.on-dark) { color-scheme: light; }\n",
+    "look": {
+      "accent": "#0067c0",
+      "base": [
+        243,
+        243,
+        243
+      ],
+      "light": true,
+      "theme": {
+        "acrylic": {
+          "blur": 30.0,
+          "border": 6.0,
+          "pillTint": 80.0,
+          "pillsInherit": false,
+          "sat": 110.0,
+          "tint": 85.0
+        },
+        "flat": {
+          "border": 6.0,
+          "light": 10.0,
+          "pillLight": 15.0,
+          "pillsInherit": false,
+          "shadow": 30.0
+        },
+        "name": "acrylic"
+      }
+    }
+  }
+}

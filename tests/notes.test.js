@@ -17,7 +17,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
 const { until, settled, pause, seek } = require("./lib/wait");
 const OUT = process.argv[2];   // a folder for its screenshots
 const MIME = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2" };
-const SERVED = ["notes.html", "notes.js", "notes.css", "settings.css", "menu.css", "menu.js", "geist-latin-wght.woff2", "geist-cyrillic-wght.woff2"];
+const SERVED = ["notes.html", "notes.js", "notes.css", "settings.css", "look.css", "menu.css", "menu.js", "geist-latin-wght.woff2", "geist-cyrillic-wght.woff2"];
 
 const LIST = [
   { id: "a1", title: "Купить гречку и молоко" }, { id: "b2", title: "Dentist Fri 14:30, bring the X-rays" },

@@ -105,7 +105,7 @@ function wlStep(i) {
     h('div.wl-foot'));
   // (Try it's desk holds the practice text the user edits, so it stays readable)
   WL.canvas = h('div.canvas.desk.wl-canvas', step === 'try' ? {} : { 'aria-hidden': 'true' });
-  if (S.noBlur) ringGlass(WL.canvas);   // its glass is stock Acrylic's, but Flat (the theme's values) where Windows can't blur
+  if (S.noBlur || S.look) ringGlass(WL.canvas);   // its glass is stock Acrylic's, but Flat (the theme's values) where Windows can't blur, and RustyFiles' look's
   setKids(WL.el, h('div.wl-step', left, WL.canvas),
     h('button.icon-btn.fill.wl-close', { type: 'button', 'aria-label': 'Close', title: 'Close', onclick: () => welcomeDone() }, ico('close', 13)));
   WL.el.setAttribute('aria-labelledby', 'wlTitle');

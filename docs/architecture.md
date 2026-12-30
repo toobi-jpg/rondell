@@ -4,7 +4,7 @@ Rondell is one native exe, `rondell.exe` (crate `rondell`, at the repository roo
 
 ## Key files
 - `src/main.rs` — startup, single instance, host window `Rondell.Host`, panic hook, `log`
-  - helper modes: `--extract`, `--voice` ([voice](voice.md)), `--catch-keys` (`core/keycatch.rs`), `--shellmenu` (`core/engine/shellmenu.rs`), `--uninstall-ask` and `--update-check` (`update.rs`)
+  - helper modes: `--extract`, `--voice` ([voice](voice.md)), `--catch-keys` (`core/keycatch.rs`), `--shellmenu` (`core/engine/shellmenu.rs`), `--uninstall-ask` and `--update-check` (`update.rs`), `--uninstall` (`rustyfiles.rs`)
 - `src/core/mod.rs` — `Core`, `UiEvent`, `CoreMsg`, `emit`, `send`, `spawn_job`, `reply_later`, `page_error`, `start_run`, `spawn_run`
 
 ## How it works
@@ -27,6 +27,7 @@ Paths relative to `src/`. UI = the main thread.
 | `sound.rs` | ring hover, event (`open`, `choose`, `done`, `error`) and volume-tick sounds from `assets/sounds/`, `PlaySound` from memory, the latest only ([native-ui](native-ui.md)) | one `sound` worker (a thread's first `PlaySound` blocks) |
 | `paths.rs`, `assets.rs` | every file and folder; the page files, the root's files and `services.json` built into the exe (`build.rs`) | any |
 | `diag.rs` | Copy diagnostics (`report`): app, Windows and WebView2 versions, the last 200 lines of `rondell.log` (≤ 32 KB), with paths, emails, key shapes and the user's name scrubbed (N3) | a worker (reads the log, N1) |
+| `rustyfiles.rs`, `look.rs` | Rondell as RustyFiles' add-on: taking over after an update, `--uninstall`; RustyFiles' look ([rustyfiles](rustyfiles.md)) | at startup; a watcher waits for a new look |
 | `update.rs`, `services.rs`, `crash.rs` | updates, install hooks; `services::get`; `crash.rs`: the running marker | `update` worker; apply at startup |
 | `http.rs` | blocking WinHTTP client (cancel token, deadline; `send_to` gives the sink the status first) | workers |
 | `comp.rs`, `win.rs`, `icons.rs`, `attach.rs` | composition layers, the theme's glass (`Comp::shape`, `set_kind`, `restyle`) and animation; Win32 helpers; provider logos and the pill icon library; prompt-bar attachments | UI (`attach` sweeps pastes on a worker) |
@@ -162,7 +163,7 @@ A refused package's SHA-256 is kept (`refused`, `refusedAt`): not fetched again 
 - `update.lock` (`alone`) is held by whoever checks or applies, so the app and that helper never do it at once.
 
 ### Install and uninstall
-Velopack's uninstall hook (`update::startup`) asks about downloads (N102) and deletes `paths::antigravity_dir` and the `rondell://` key (`update::register_link` writes it at start when it differs). The installer: [releasing](releasing.md).
+Velopack's uninstall hook (`update::startup`) asks about downloads (N102) and deletes `paths::antigravity_dir`, and the Startup shortcut and `rondell://` key if they start this copy (`update::forget`; `update::register_link` writes the key at start when it differs). RustyFiles' add-on: [rustyfiles](rustyfiles.md). The installer: [releasing](releasing.md).
 
 ## Rules
 - **N1** Never block the UI thread: no HTTP, clipboard waits, `sleep` or big file reads. Workers do those and report with `core::send`.

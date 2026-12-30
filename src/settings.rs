@@ -34,7 +34,7 @@ use crate::{
     app::{with, Msg},
     comp::{Comp, R},
     core::{self, keycatch, UiEvent},
-    icons,
+    icons, look,
     panel::{Kind, Panel, Recovery},
     paths, pure, sound, store, win,
 };
@@ -145,7 +145,7 @@ impl Settings {
             }
         }
         if !self.open {
-            let (work, scale) = win::cursor_monitor();
+            let (work, scale) = look::zoomed(win::cursor_monitor());
             self.small = pill == Some(WELCOME);
             self.rect = window_rect(work, scale, self.small);
             self.scale = scale;
@@ -156,7 +156,7 @@ impl Settings {
                 // The page answers "shown" by starting over as if loaded and asking for its settings ("load") again;
                 // sent before it's visible, so the old page's last state isn't drawn first
                 self.page.mark_load();
-                self.reply(json!({"op": "shown", "mode": self.mode, "noBlur": self.no_blur}));
+                self.reply(json!({"op": "shown", "mode": self.mode, "noBlur": self.no_blur, "look": look_json()}));
                 self.page.show(true);
             } else {
                 if !self.page.load(Path::new("index.html")) {
@@ -264,16 +264,17 @@ impl Settings {
         self.closing
     }
 
-    // dx / dy are CSS px at the scale of the monitor the window is on; moved onto one with another scale, the window keeps
-    // its logical size.
+    // dx / dy are screen CSS px (screenX, which the page's zoom doesn't change) at the scale of the monitor the window is
+    // on; moved onto one with another scale, the window keeps its logical size.
     fn drag(&mut self, dx: f32, dy: f32) {
         if !self.open || self.covered.is_some() {
             return;
         }
-        self.scale = win::window_monitor(self.page.hwnd).1;
-        self.rect.x += dx * self.scale;
-        self.rect.y += dy * self.scale;
-        let (work, scale) = win::monitor_at((self.rect.x + self.rect.w / 2.0) as i32, (self.rect.y + self.rect.h / 2.0) as i32);
+        let screen = win::window_monitor(self.page.hwnd).1;
+        self.scale = screen * look::zoom();
+        self.rect.x += dx * screen;
+        self.rect.y += dy * screen;
+        let (work, scale) = look::zoomed(win::monitor_at((self.rect.x + self.rect.w / 2.0) as i32, (self.rect.y + self.rect.h / 2.0) as i32));
         if scale != self.scale {
             let k = scale / self.scale;
             let (ww, wh) = ((work.right - work.left) as f32, (work.bottom - work.top) as f32);
@@ -293,7 +294,7 @@ impl Settings {
         }
         let r = if on {
             self.covered = Some(self.rect);
-            let (m, scale) = win::window_monitor_full(self.page.hwnd);
+            let (m, scale) = look::zoomed(win::window_monitor_full(self.page.hwnd));
             self.scale = scale;
             R::new(m.left as f32, m.top as f32, (m.right - m.left) as f32, (m.bottom - m.top) as f32)
         } else {
@@ -315,7 +316,7 @@ impl Settings {
             return;
         }
         self.small = false;
-        let (work, scale) = win::window_monitor(self.page.hwnd);
+        let (work, scale) = look::zoomed(win::window_monitor(self.page.hwnd));
         self.scale = scale;
         self.rect = window_rect(work, scale, false);
         self.place_page();
@@ -342,6 +343,22 @@ impl Settings {
         }
         self.mode = mode;
         self.reply(json!({"op": "mode", "mode": mode}));
+    }
+
+    // RustyFiles' look came, changed or went (App::relook): the page, a kept one too, takes it; for another text size the
+    // open window goes back to its size there, centred
+    pub fn relook(&mut self) {
+        self.page.relook();
+        if !self.open {
+            return;
+        }
+        self.reply(json!({"op": "look", "look": look_json()}));
+        let (work, scale) = look::zoomed(win::window_monitor(self.page.hwnd));
+        if scale != self.scale && self.covered.is_none() {
+            self.scale = scale;
+            self.rect = window_rect(work, scale, self.small);
+            self.place_page();
+        }
     }
 
     // The desktop's blur came or went (App::fresh_glass): an open page hears it ("noBlur")
@@ -849,6 +866,8 @@ impl Settings {
         r["mode"] = self.mode.into();
         r["version"] = env!("CARGO_PKG_VERSION").into();
         r["noBlur"] = self.no_blur.into();
+        r["rustyfiles"] = look::file().is_some().into(); // the store's copy: Theme has its switch (rustyfilesLook)
+        r["look"] = look_json();
         r
     }
 
@@ -921,8 +940,16 @@ impl Settings {
     }
 }
 
-// Light or dark: settings appearance, "system" Windows' app mode (a registry read)
+// RustyFiles' look for the page's previews (Look::page_json); null: Rondell's own
+fn look_json() -> Value {
+    look::current().map_or(Value::Null, |l| l.page_json())
+}
+
+// Light or dark: RustyFiles' look's, else settings appearance, "system" Windows' app mode (a registry read)
 fn mode_of(settings: &Value) -> &'static str {
+    if let Some(look) = look::current() {
+        return if look.light { "light" } else { "dark" };
+    }
     pure::settings_mode(settings["appearance"].as_str().unwrap_or("system"), core::light_theme())
 }
 

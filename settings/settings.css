@@ -773,6 +773,9 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); box-sh
 .rl-fields > [hidden]:first-child + * { border-top: 0; }   /* the first shown row (Size or Width) has no line above */
 .lk-row > .sw-text, .io-row > .sw-text { flex: 1; }
 .rl-field.off, .keychip.off { opacity: .4; }
+/* What RustyFiles' look has decided (state.js fixed): the group dims once, whatever its controls dim when disabled */
+.fixed { opacity: .4; pointer-events: none; }
+.fixed.fixed :disabled, .fixed.fixed .off { opacity: 1; }
 
 /* Choice cards (modes, layouts, themes, providers): the art on top in a 52 px --art box, the label under it; the picked one
    shows by its teal alone */

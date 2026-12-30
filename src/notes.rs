@@ -784,6 +784,15 @@ impl Notes {
         self.flush_until.is_none_or(|t| Instant::now() >= t) && !saving()
     }
 
+    // RustyFiles' look came, changed or went (App::relook); its glass is restyle's
+    pub fn relook(&mut self, comp: &Comp) {
+        self.page.relook();
+        self.frame.set_zoom(comp, self.shape.as_ref(), PANEL_RADIUS);
+        if self.shape.is_some() {
+            self.page.place(self.screen_rect());
+        }
+    }
+
     // The theme changed (App::set_theme)
     pub fn restyle(&self, comp: &Comp) {
         if let Some(s) = &self.shape {

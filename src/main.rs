@@ -15,6 +15,7 @@ mod fonts;
 mod frame;
 mod http;
 mod icons;
+mod look;
 mod mark;
 mod notes;
 mod notes_files;
@@ -24,6 +25,7 @@ mod perf;
 mod picker;
 mod pure;
 mod qsguard;
+mod rustyfiles;
 mod saveas;
 mod services;
 mod settings;
@@ -100,6 +102,11 @@ fn main() {
         core::engine::shellmenu::shell_menu_helper();
         return;
     }
+    // RustyFiles removes its add-on: the copy it runs exits and what starts it goes, before any window
+    if std::env::args().nth(1).as_deref() == Some(rustyfiles::UNINSTALL) {
+        rustyfiles::uninstall();
+        return;
+    }
     // Uninstall's question (update.rs) alone, as the uninstall hook asks it: how a test build shows it
     if std::env::args().nth(1).as_deref() == Some(update::UNINSTALL_ASK) {
         update::uninstall_ask();
@@ -128,8 +135,9 @@ fn main() {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the manifest says so too
         let _mutex = CreateMutexW(None, true, w!("Rondell.SingleInstance"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            // The tray's Restart started this one: the old process is quitting, it's waited for (not forever)
-            let restart = !flagged && args.iter().any(|a| a == "--restart");
+            // The tray's Restart started this one, or RustyFiles updated the add-on: the old process is quitting, it's waited
+            // for (not forever)
+            let restart = (!flagged && args.iter().any(|a| a == "--restart")) || rustyfiles::ends_older();
             let owned = restart && _mutex.as_ref().is_ok_and(|m| matches!(WaitForSingleObject(*m, 10_000), WAIT_OBJECT_0 | WAIT_ABANDONED));
             // a launch it refused (a pill's link, a blank name) does nothing at all
             if !owned {

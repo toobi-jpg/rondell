@@ -758,6 +758,11 @@ says so.
   the pills' lightness), whatever the switch says; **Hover colour** (`theme.hoverColor`) is every pill's hover tint instead
   of its AI's colour (**Model**, the default), unless the pill sets its own. A named look keeps its own pair. Changes apply
   as you drag, to what's on screen too; **Reset** puts the theme's values back. Liquid glass's Bend and Bend width are kept but not drawn: the app can't bend the desktop yet.
+- **Follow RustyFiles** (`rustyfilesLook`, Settings → Theme; on by default): only in the copy from the store of the file
+  manager RustyFiles. Rondell takes its light, dark or black theme, colours, accent, font, text size and glass, and
+  changes with it at once. Theme's own values, **Appearance** and the chat panel's light or dark can't be changed
+  meanwhile; a ring or pill with a look of its own keeps that look's glass, over RustyFiles' window colour. Off:
+  Rondell's own look.
 - **Looks** (`looks`, Settings → Theme → **Look**): **Global** is the theme above; **New look…** (the list's footer)
   copies the look shown as a named look (`{id, name, theme}`, "Look 2" and on, renamed in its **Name** row), and
   everything under Look then edits it; **Used by** counts the rings and pills that wear it; **Delete look** puts them

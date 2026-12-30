@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
 const { until, settled } = require("./lib/wait");
 const OUT = process.argv[2];   // a folder for its screenshots
 const MIME = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2" };
-const SERVED = ["clip.html", "clip.js", "clip.css", "settings.css", "menu.css", "geist-latin-wght.woff2", "geist-cyrillic-wght.woff2"];
+const SERVED = ["clip.html", "clip.js", "clip.css", "settings.css", "look.css", "menu.css", "geist-latin-wght.woff2", "geist-cyrillic-wght.woff2"];
 // Everything the page may post: ids only, never a path or text
 const ALLOWED = /^(ready|keys|clear|close|paste:\d+|pin:\d+:[01]|delete:\d+|height:\d+|move:(start|end)|move:-?\d+:-?\d+)$/;
 

@@ -112,6 +112,7 @@ Every top-level section missing or of another type comes from the defaults; obje
 | `fullScreenAside` | keys, gestures and rings leave a full-screen app in front alone (default on; Settings → System) | [hotkeys-and-gestures](hotkeys-and-gestures.md) |
 | `keepPasted` | a pasted result stays on the clipboard (default off; Settings → System) | [hotkeys-and-gestures](hotkeys-and-gestures.md) |
 | `appearance` | the Settings window's light or dark: `system` (default, Windows' app mode) / `light` / `dark`; `pure::settings_mode`; [settings-window](settings-window.md) | [native-ui](native-ui.md) |
+| `rustyfilesLook` | the copy of RustyFiles' store follows its look (on unless `false`; Settings → Theme → Follow RustyFiles); no effect in any other copy | [native-ui](native-ui.md) |
 | `reduceMotion` | reduced motion app-wide; only this switch decides, Windows' Animation effects does not (Settings → System → Reduce motion; off by default). Native shapes read `store::reduced_motion()`  as each shows; the chat and notes pages get it as `html.calm` (`App::panel_restyle`) | [native-ui](native-ui.md), [answer-panel](answer-panel.md), [notes](notes.md) |
 | `noticeMs` | how long the status pill's notices stay (default 1100; Settings → System → Messages stay) | [native-ui](native-ui.md) |
 | `sounds` | `{done, error}`: a sound as an action finishes without an error, or stops with one (both off; Settings → System → Done sound, Error sound) | [architecture](architecture.md) |

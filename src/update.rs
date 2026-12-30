@@ -45,7 +45,8 @@ const EXE: &str = "lib/app/rondell.exe";
 // The programs vpk adds: the one in the install folder that starts rondell.exe, and Update.exe
 const VPK_EXES: [&str; 2] = ["lib/app/Rondell_ExecutionStub.exe", "lib/app/Squirrel.exe"];
 const MAIN_EXE: &str = "rondell.exe";
-// lib/app/sq.version: velopack's manifest of the installed copy, so it must be the checked nuspec
+const PACK_ID: &str = "RondellApp"; // the installer's folder in %LOCALAPPDATA% (N133)
+                                    // lib/app/sq.version: velopack's manifest of the installed copy, so it must be the checked nuspec
 const INSTALLED: &str = "lib/app/sq.version";
 const NUSPEC_MAX: u64 = 64 << 10;
 const DAY: u64 = 86_400;
@@ -83,16 +84,45 @@ fn uninstalling() {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
-    if let (Some(dir), Some(app)) = (paths::startup_dir(), exe.parent()) {
-        crate::core::tray::remove_link(&dir, app);
+    if let Some(app) = exe.parent() {
+        forget(app);
     }
     // where an older build's question ran from, a copy of the exe left behind
     let _ = std::fs::remove_dir_all(std::env::temp_dir().join("rondell-uninstall"));
-    // the rondell:// link
-    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(LINK_KEY)) };
     // copies of chats a crash may have left; nothing the user made
     let _ = std::fs::remove_dir_all(paths::antigravity_dir());
     uninstall_ask();
+}
+
+// What starts the copy in the folder `app` goes: its Startup shortcut and the rondell:// link. One that starts another copy
+// stays: the installer's Rondell and RustyFiles' add-on may both be there
+pub fn forget(app: &Path) {
+    if let Some(dir) = paths::startup_dir() {
+        crate::core::tray::remove_link(&dir, app);
+    }
+    let command = read_sz(&HSTRING::from(format!(r"{LINK_KEY}\shell\open\command")));
+    if command.is_some_and(|c| starts_in(&c, app)) {
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(LINK_KEY)) };
+    }
+}
+
+// A link's command (register_link's `"<exe>" --link "%1"`) starts a program in the folder `app`
+fn starts_in(command: &str, app: &Path) -> bool {
+    command.strip_prefix('"').and_then(|c| c.split_once('"')).is_some_and(|(exe, _)| crate::core::tray::inside(Path::new(exe), app))
+}
+
+// The installer's rondell.exe, if it's there
+pub fn installed_exe() -> PathBuf {
+    paths::local_appdata().join(PACK_ID).join("current").join(MAIN_EXE)
+}
+
+// Once RustyFiles' add-on, the only Rondell here, is being removed (rustyfiles::uninstall): what an uninstall deletes, with
+// its question only when there is something to delete
+pub fn delete_leftovers() {
+    let _ = std::fs::remove_dir_all(paths::antigravity_dir());
+    if uninstall_deletes(paths::local_dir()).iter().any(|p| p.exists()) {
+        uninstall_ask();
+    }
 }
 
 // The rondell:// link's key: `rondell://ring/<name>` starts `"<exe>" --link "<url>"` (main.rs, pure::launch_args)
@@ -106,7 +136,7 @@ pub fn register_link() {
         if !paths::is_install() {
             return;
         }
-        let Ok(exe) = std::env::current_exe() else { return };
+        let exe = crate::rustyfiles::steady_exe();
         let exe = exe.to_string_lossy();
         let command = crate::pure::launch_line(&exe, "--link", "%1");
         let key = |sub: &str| HSTRING::from(if sub.is_empty() { LINK_KEY.to_string() } else { format!(r"{LINK_KEY}\{sub}") });
@@ -772,6 +802,18 @@ mod tests {
 
     fn nuspec(version: &str) -> String {
         nuspec_with(ID, version, "rondell.exe")
+    }
+
+    // An uninstall leaves the rondell:// link of another copy alone
+    #[test]
+    fn a_links_command_names_its_copy() {
+        let app = Path::new(r"C:\Users\Ю\AppData\Local\rustyfiles-addons\rondell");
+        let line = |exe: &str| crate::pure::launch_line(exe, "--link", "%1");
+        assert!(starts_in(&line(r"C:\Users\Ю\AppData\Local\rustyfiles-addons\rondell\current\rondell.exe"), app));
+        assert!(!starts_in(&line(r"C:\Users\Ю\AppData\Local\RondellApp\current\rondell.exe"), app));
+        for odd in ["", "\"", "rondell.exe --link", r#""" --link"#] {
+            assert!(!starts_in(odd, app), "{odd}");
+        }
     }
 
     // The nuspec vpk writes (RondellApp-1.0.0-full.nupkg's, byte for byte, line ends mixed as vpk leaves them)

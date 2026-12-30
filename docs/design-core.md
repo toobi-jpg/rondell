@@ -6,14 +6,14 @@ Every screen's design system. Three surfaces: native (ring, prompt bar, status p
 - `settings/settings.css` — Settings tokens (`:root`) and every shared component's style
 - `settings/controls.js` — component helpers (`segmented`, `dropdown`, `optList`, `toggle`, `rangeSlider`, `toast`, `initTips`, `busyBtn`); `models.js` — `radios`; `base.js` — `IC`
 - `settings/menu.js` + `menu.css` — the popup and the one list (and the switch's look), standalone: Settings (`index.html`; `settings.css` `@import`s `menu.css`), the note window (through `settings.css`) and the chat panel load them
-- `ui/overlay.slint` — native text and controls; `pure.rs` `THEMES`, `Theme::glass`; `app.rs` `PRIMARY`, `hot_tint`, `PANEL_RADIUS`; `comp.rs` easings
+- `ui/overlay.slint` — native text and controls; `pure.rs` `THEMES`, `Theme::glass`; `app.rs` `hot_tint`, `PANEL_RADIUS`; `comp.rs` easings
 - `ui/tokens.slint` (`export global Ink`) and `pure.rs` `palette` (`T1`, `T2`, `ACCENT`) — the native token source (Slint, Rust); `QuickSearch/template.html` `:root`: the answer page's
 - `tools/brand.js` — generates `assets/brand/*`, the ICOs and `assets/rondell.png` (T43); the three `tests/tokens*.test.js`: the colour checks (N79)
 
 ## Principles
 - Minimal text: a pill is a word or two; a label names the thing. Native UI may have a short `.hint`.
 - Glass, not boxes: floating UI wears the theme's glass; pills (radius half the height) or 28 px panels (`PANEL_RADIUS`).
-- Dark first: ring, prompt bar and status pill are always dark; Settings follows `appearance` (system, light, dark); chat panel and Quick Search pages follow `panel.theme`.
+- Dark first: ring, prompt bar and status pill are always dark; Settings follows `appearance` (system, light, dark); chat panel and Quick Search pages follow `panel.theme`. In the copy of RustyFiles' store all of them follow that file manager's look ([native-ui](native-ui.md)).
 - One primary, model colours on pills: the near-white accent for the app's own actions and state; a pill lights in its AI's colour; Claude's orange only where it means Claude. Borders, focus rings and glows are neutral at low alpha.
 
 ## Tokens (Settings, `settings.css` `:root`)
@@ -41,7 +41,8 @@ Every screen's design system. Three surfaces: native (ring, prompt bar, status p
 - Light: every colour token is a `light-dark(<light>, <dark>)` pair; `:root` is `color-scheme: light dark` (System: Windows' app mode), `:root[data-appearance=light|dark]` (`applyAppearance`) pins it. White groups, cards, fields, nav tiles (`--s0`–`--s2`); black-alpha buttons, chips; primary `#1a1a1a` with white ink; teal fill and rim; darker status inks; `--pop #fff`. Same in both: `--chart-*`, `--box-*`, `--hot`, `--pill-*`, `--gl-*`. `--knob`: a switch's off knob.
 - Native previews stay dark: `.rpill`, `.gl` (bar, chat, notes, find panels), `.lk-stage`, `.wl-close`, `.wl-cur`, `.name-tag`, `.sph-cap`, the Rings canvas (`.rb-main`) carry `color-scheme: dark` (N107), as does `notes.css`; `THEME_ART` and the Chat panel's Light / Dark art carry `.on-dark`. The rest follows the page: `.rpill.ed-pill`, other apps' windows (`.tp-doc`, `.fp-doc2`, the mail). Faked desktops (`.canvas.desk`, `.canvas.pv-desk`, `body.mock`) show the sharp `bg.jpg` via `--desk-bg`; `--mock-rim`: mock's border.
 - One token source per surface (Key files), same values. No colour literal outside them (N79) except logos' brand colours, model colours, previews' faked wallpaper and the colour wheel.
-- Native: colours only from `Ink` and `pure::palette` (`tests/tokens-native.test.js`); selection the accent at 28 %; pill label t1, hint t2; pill and prompt bar sizes, Slint colours: [native-ui](native-ui.md).
+- `look.css` (`look.rs`, the last sheet of every page) puts RustyFiles' colours and font in place of the tokens and pins `color-scheme`; a new page links it last. A control that look decides is dimmed and disabled (`fixed`, `.fixed`).
+- Native: colours only from `Ink` and `pure::palette` (`tests/tokens-native.test.js`), in Rust through `look.rs` (N137); selection the accent at 28 %; pill label t1, hint t2; pill and prompt bar sizes, Slint colours: [native-ui](native-ui.md).
   - Face: Geist (`geist-wght.ttf`: Latin, Cyrillic) built into the exe (`ui/fonts`), drawn at 96 % (`Type.k` on every `font-size`, `PanelHeader` too); Greek and CJK fall back to Windows' fonts (DirectWrite; Han: `fonts::han_fallback`, Microsoft YaHei UI then JhengHei UI: Windows' pick is often Japanese). Offscreen check: `app.rs` `font_shots`.
 
 ### Token tests

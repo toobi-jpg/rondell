@@ -297,6 +297,7 @@ const FALLBACK_DEFAULTS = {
   "keepPasted": false,
   "reduceMotion": false,
   "appearance": "system",
+  "rustyfilesLook": true,
   "noticeMs": 1100,
   "sounds": { "done": false, "error": false },
   "hotkeys": ["^Space"],
@@ -647,6 +648,7 @@ function normalize(s, outcomes, keys) {
   s.hotkeys = normHotkeys(s.hotkeys);
   s.excludedApps = normApps(s.excludedApps);   // their keys pass through untouched, no ring opens (hook.rs stays_out)
   s.fullScreenAside = s.fullScreenAside !== false;   // keys, gestures and rings leave a full-screen app alone; on unless false, as store.rs
+  s.rustyfilesLook = s.rustyfilesLook !== false;   // RustyFiles' look in its store's copy (src/look.rs); on unless false, as store.rs
   s.keepPasted = s.keepPasted === true;   // a pasted result stays on the clipboard (capture.rs paste); on only when true, as store.rs
   s.reduceMotion = s.reduceMotion === true;   // reduced motion app-wide: on only when true, as store.rs
   s.noticeMs = nearestMs(s.noticeMs, NOTICE_MS, 1100);   // how long the status pill's notices stay (store.rs notice_ms)
@@ -1319,7 +1321,11 @@ function pillFamily(p) {
 /* The hover colour of the theme a pill wears (its look, else its ring's, else Global's; lookOf), or '': a named look
    without one doesn't fall back to Global's */
 const themeHover = p => { const rg = ringOfPill(p.id), T = lookTheme(lookOf(p.lookId, rg && rg.lookId)); return isHex(T.hoverColor) ? T.hoverColor : ''; };
-const autoColor = p => { const f = pillFamily(p); return themeHover(p) || (S.settings.pillColors || {})[f] || PILL_FAMILIES[f].color; };
+const autoColor = p => {
+  const f = pillFamily(p), c = (S.settings.pillColors || {})[f] || PILL_FAMILIES[f].color;
+  // (RustyFiles' look: look.rs hover_color)
+  return themeHover(p) || (S.look && (f === 'none' || (S.look.light && c.toLowerCase() === '#ffffff')) ? S.look.accent : c);
+};
 const pillColor = p => isHex(p.color) ? p.color : autoColor(p);
 /* A hot pill is tinted glass: its color at 30 % over the dark acrylic, a same-hue hairline at 45 %, light text (app.rs hot_tint) */
 const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${a})`;
@@ -1478,6 +1484,22 @@ function takeNoBlur(m, live = false) {
   S.noBlur = m.noBlur === 'windows10' || m.noBlur === 'effects' ? m.noBlur : null;
   if (live && S.ready && S.noBlur !== was) renderPage(pageScroll());
 }
+/* RustyFiles' look while Rondell wears it (loaded, shown and op look: Look::page_json), null: its own. The page's colours are
+   look.css's; the previews wear its glass (ringGlass) and what it decides can't be changed here (fixed) */
+function takeLook(m, live = false) {
+  const was = JSON.stringify(S.look), focused = document.activeElement && document.activeElement.closest('.th-follow');
+  S.look = m.look || null;
+  if (!live || !S.ready || JSON.stringify(S.look) === was) return;
+  renderPage(pageScroll());
+  if (focused) refocus('.th-follow .switch');
+}
+/* Controls that RustyFiles' look has decided: shown dimmed, none can be used */
+function fixed(...els) {
+  for (const el of els) {
+    el.classList.add('fixed');
+    el.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
+  }
+}
 /* What each model preset makes: Rust holds the rule (generate.rs). Asked on load, when the model dialog saves and when the
    editor opens with a preset it doesn't know; a change repaints what the editor's steps give, typing kept (T18) */
 let makesSeq = 0, makesGot = 0;
@@ -1493,13 +1515,14 @@ function gotMakes(m) {
 }
 function onHost(m) {
   switch (m.op) {
-    case 'loaded': { const first = !S.ready; takeNoBlur(m); onLoaded(m); if (first && S.ready) envPresets(); if (S.ready) askMakes(); break; }
+    case 'loaded': { const first = !S.ready; takeNoBlur(m); takeLook(m); onLoaded(m); if (first && S.ready) envPresets(); if (S.ready) askMakes(); break; }
     case 'noBlur': takeNoBlur(m, true); break;
+    case 'look': takeLook(m, true); break;
     case 'saved': onSaved(m); break;
     case 'diagnostics': { const f = diagWait.get(m.id); if (f) { diagWait.delete(m.id); f(m); } break; }
     // the window closed with the page kept loaded (as pagehide did when it was blanked), and opened again on it
     case 'hidden': if (!keepPlaces()) flushSave(); break;
-    case 'shown': takeNoBlur(m); resetForShown(); break;
+    case 'shown': takeNoBlur(m); takeLook(m); resetForShown(); break;
     case 'agentBuilt': agentDone(m); break;
     case 'pillTried': tryDone(m); break;
     case 'promptBarSent': case 'promptBarCancelled': barDone(m); break;

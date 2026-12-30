@@ -484,6 +484,7 @@ function onLoaded(m) {
   S.keyLabels = m.keyLabels && typeof m.keyLabels === 'object' ? m.keyLabels : {};
   S.icons = m.icons || {};
   S.version = m.version || '';
+  S.rustyfiles = m.rustyfiles === true;   // the copy of RustyFiles' store: Theme has its switch
   S.userIcons = Array.isArray(m.userIcons) ? m.userIcons.filter(u => u && /^file:/.test(u.icon) && u.url) : [];
   S.settings = normalize(m.settings ? m.settings : clone(S.defaults));
   applyAppearance();

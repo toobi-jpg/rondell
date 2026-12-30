@@ -75,6 +75,15 @@
     if (font !== undefined) applyFont(font);
     if (typeof favicons === "boolean") applyFavicons(favicons);
     if (calm !== undefined) root.classList.toggle("calm", calm === true);
+    fitComposer();
+  };
+
+  // RustyFiles' look changed on an open page (Rondell's src/look.rs): light or dark; its colours and text size come with
+  // look.css (panel.rs RELOOK says when), and the composer takes its height again
+  addEventListener("look", () => fitComposer());
+  window.qsTheme = (theme) => {
+    root.dataset.theme = theme;
+    if (root.hasAttribute("data-openui-theme")) root.setAttribute("data-openui-theme", theme);
   };
 
   const copyIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 19.4 20 H 9.6 C 9.269 20 9 19.731 9 19.4 V 9.6 C 9 9.269 9.269 9 9.6 9 H 19.4 C 19.731 9 20 9.269 20 9.6 V 19.4 C 20 19.731 19.731 20 19.4 20 Z M 15 9 V 4.6 C 15 4.269 14.731 4 14.4 4 H 4.6 C 4.269 4 4 4.269 4 4.6 V 14.4 C 4 14.731 4.269 15 4.6 15 H 9"/></svg>';

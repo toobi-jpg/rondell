@@ -473,6 +473,15 @@ pub(crate) fn clean_env(cmd: &mut Command) {
             cmd.env(name, value);
         }
     }
+    // llama-server needs Microsoft's C++ runtime: the ZIP for RustyFiles brings its DLLs beside rondell.exe, for a PC
+    // without them (tools/installer.ps1). Last in PATH: what Windows has goes first
+    if let Some(dir) = std::env::current_exe().ok().as_deref().and_then(Path::parent).filter(|d| d.join("vcruntime140.dll").is_file()) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let dirs = std::env::split_paths(&path).chain(Some(dir.to_path_buf()));
+        if let Ok(path) = std::env::join_paths(dirs) {
+            cmd.env("PATH", path);
+        }
+    }
 }
 
 fn kept_env(name: &str) -> bool {

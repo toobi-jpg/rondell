@@ -178,8 +178,8 @@ function lookOf(pill, ring, known = hasLook) {
   if (pill && known(pill)) return pill;
   return ring && ring !== 'global' && known(ring) ? ring : null;
 }
-/* A look's theme (null: Global's) */
-const lookTheme = id => (S.settings.looks.find(l => l.id === id) || { theme: S.settings.theme }).theme;
+/* A look's theme (null: Global's, or RustyFiles' look while Rondell wears that: S.look) */
+const lookTheme = id => (S.settings.looks.find(l => l.id === id) || S.look || S.settings).theme;
 /* The look Settings → Theme edits ('global' or a look's id); Edit looks… opens it on a ring's or pill's */
 let themeLook = 'global';
 function editLooks(id) { themeLook = id || 'global'; openSection('theme'); }
@@ -198,7 +198,8 @@ function lookPicker({ value, ring = '', labelledby, onChange }) {
    wear the pill glass: --pill-tint under a --pill-filter backdrop filter; its prompt bar and answer panel (.gl) the
    panel's: --gl-bg and --gl-filter, the border, the shadow with the rim light of Liquid glass, and its highlight
    (--gl-sheen), the numbers Rondell's shapes use (pure.rs Theme::glass, docs/native-ui.md). Clear: black, no
-   saturation, border or shadow; its light panel at CLEAR_LIGHT. */
+   saturation, border or shadow; its light panel at CLEAR_LIGHT. In RustyFiles' look (S.look, src/look.rs) every glass, a
+   named look's too, stands on that look's window colour, and light or dark is its own (Theme::base). */
 const CLEAR_LIGHT = 80;   // pure.rs CLEAR_LIGHT
 /* [r, g, b] (0–255) → "H S%", the standard RGB → HSL hue (degrees) and saturation, to 2 decimals */
 function hueSat([r, g, b]) {
@@ -207,24 +208,26 @@ function hueSat([r, g, b]) {
   const s = !d ? 0 : d / (255 - Math.abs(hi + lo - 255));
   return `${+(h * 60).toFixed(2)} ${+(s * 100).toFixed(2)}%`;
 }
-function ringGlass(el, light = false, T = S.settings.theme) {
+function ringGlass(el, light = false, T = lookTheme(null)) {
   if (S.noBlur) T = { ...T, name: 'flat' };   // where Windows can't blur Rondell draws the look's Flat values, whatever its saved name
   const st = el.style, v = T[T.name], flat = T.name === 'flat', liquid = T.name === 'liquid', clear = T.name === 'clear';
   const white = a => `rgb(255 255 255 / ${a})`;
-  const dark = clear ? '0 0 0' : '30 29 28', filter = flat ? 'none' : `blur(${v.blur}px)` + (clear ? '' : ` saturate(${v.sat}%)`);
+  const base = S.look && S.look.base.join(' ');
+  if (base) light = S.look.light;
+  const dark = base || (clear ? '0 0 0' : '30 29 28'), filter = flat ? 'none' : `blur(${v.blur}px)` + (clear ? '' : ` saturate(${v.sat}%)`);
   const own = !v.pillsInherit;   // the pills' own values, else the panel's
   // the look's pill colour (pillColor) takes the dark base's place: Flat keeps its hue and saturation at the pill lightness
   const pc = isHex(T.pillColor) && [1, 3, 5].map(i => parseInt(T.pillColor.slice(i, i + 2), 16));
-  st.setProperty('--pill-tint', flat ? `hsl(${pc ? hueSat(pc) : '30 3%'} ${own ? v.pillLight : v.light}%)` : `rgb(${pc ? pc.join(' ') : dark} / ${(own ? v.pillTint : v.tint) / 100})`);
+  st.setProperty('--pill-tint', flat ? (base && !pc ? `rgb(${base})` : `hsl(${pc ? hueSat(pc) : '30 3%'} ${own ? v.pillLight : v.light}%)`) : `rgb(${pc ? pc.join(' ') : dark} / ${(own ? v.pillTint : v.tint) / 100})`);
   st.setProperty('--pill-filter', filter);
-  st.setProperty('--gl-bg', flat ? (light ? `hsl(45 23% ${97 - (v.light - 11) / 2}%)` : `hsl(30 3% ${v.light}%)`) : `rgb(${light ? '245 243 238' : dark} / ${(light && clear ? CLEAR_LIGHT : v.tint) / 100})`);
+  st.setProperty('--gl-bg', flat ? (base ? `rgb(${base})` : light ? `hsl(45 23% ${97 - (v.light - 11) / 2}%)` : `hsl(30 3% ${v.light}%)`) : `rgb(${light && !base ? '245 243 238' : dark} / ${(light && clear ? CLEAR_LIGHT : v.tint) / 100})`);
   st.setProperty('--gl-filter', filter);
   st.setProperty('--gl-border', `1px solid rgb(${light ? '0 0 0' : '255 255 255'} / ${(v.border ?? 0) / 100})`);
   const shade = [...(liquid ? [`inset 1px 1px 0 ${white(v.rim / 100)}`, `inset -1px -1px 0 ${white(v.rim / 300)}`] : []), ...(!T.name || T.name === 'acrylic' || clear ? [] : [`0 10px 30px rgb(0 0 0 / ${v.shadow / 100})`])].join(', ');   // comp.rs SHADOW_Y 10, SHADOW_BLUR 15 (a CSS blur is 2 sigma)
   st.setProperty('--gl-shadow', shade || 'none');
-  // the pills' edge and shadow are the panel's numbers too (always white: a pill is never the light panel). A list, never
+  // the pills' edge and shadow are the panel's numbers too (white: a pill is never Rondell's own light panel). A list, never
   // none: the hovered pill adds its inset ring to it
-  st.setProperty('--pill-edge', white((v.border ?? 0) / 100));
+  st.setProperty('--pill-edge', base && light ? `rgb(0 0 0 / ${(v.border ?? 0) / 100})` : white((v.border ?? 0) / 100));
   st.setProperty('--pill-sh', shade || '0 0 transparent');
   st.setProperty('--gl-sheen', liquid ? `linear-gradient(170deg, ${white(v.highlight / 100)}, transparent 30%, transparent 80%, ${white(v.highlight * .4 / 100)})` : 'none');
 }

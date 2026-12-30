@@ -423,8 +423,11 @@ fn save_files(dir: &Path, first: usize, files: &[NewFile]) -> Result<Vec<(String
     Ok(saved)
 }
 
-// panel.theme, "system" read from Windows
-fn panel_theme(settings: &Value) -> &'static str {
+// panel.theme, "system" read from Windows; RustyFiles' look has its own (look.rs)
+pub fn panel_theme(settings: &Value) -> &'static str {
+    if let Some(look) = crate::look::current() {
+        return if look.light { "light" } else { "dark" };
+    }
     match settings["panel"]["theme"].as_str().unwrap_or("system") {
         "light" => "light",
         "system" => {

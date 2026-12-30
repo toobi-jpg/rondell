@@ -93,10 +93,10 @@
     color-scheme: light;
   }
   /* Text size (Settings → Chat panel, panel.textSize): everything in rem and em follows it */
-  html { --fs: 1; font-size: calc(100% * var(--fs)); }
-  html[data-size="s"] { --fs: 0.875; }
-  html[data-size="l"] { --fs: 1.125; }
-  html[data-size="xl"] { --fs: 1.25; }
+  html { --size: 1; --fs: calc(var(--size) * var(--look-size, 1)); font-size: calc(100% * var(--fs)); }   /* --look-size: RustyFiles' text size (look.css) */
+  html[data-size="s"] { --size: 0.875; }
+  html[data-size="l"] { --size: 1.125; }
+  html[data-size="xl"] { --size: 1.25; }
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -616,6 +616,7 @@
   html.calm .vind.dots i, html.calm .vind.behind::before { animation: none; opacity: .6; }
   html.calm .vwave i { transition: none; }
 </style>
+<link rel="stylesheet" href="../lib/look.css">
 </head>
 <body>
 <main id="app"></main>

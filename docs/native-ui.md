@@ -9,6 +9,7 @@ What Rondell draws on the UI thread: the ring, prompt bar, status pill, volume o
 - `win.rs` — Win32 helpers: monitors (`cursor_monitor`), `place`, `to_top`, `set_click_through`, `transparent_accent`, `hide_cursor` / `restore_cursors`, `watch_foreground`, `is_own`
 - `sound.rs` — hover, event, tick sounds (`of`, `event`, `play`, `warm`); WAVs: `assets/sounds/`
 - `pure.rs` — `RingLook`, `ring_layout`, `ring_line`, `RingPicker`, `back_slot`, `swipe_way`, `Motion`, `ring_open*`, `ELASTIC`, `Theme` / `THEMES` / `Glass` / `Surface`, `SphereCtl`, `sphere_*`, `disc_pose`, `ring_jump`
+- `look.rs` — RustyFiles' look (below): `Look`, `sync`, `paint`, `css`, `zoom`
 - `attach.rs` — bar files (Attachments)
 - `core/rings.rs` — `ring_command` (the JSON `show_ring` reads), `pill_color`; `tests/fixtures/ring-layout.txt`, `sphere-rest.txt`
 
@@ -111,6 +112,27 @@ What Rondell draws on the UI thread: the ring, prompt bar, status pill, volume o
 - Settings → Theme (`themePage`, `.th-card`): ring pills, bar, notes panel (`notesPanel`), chat panel on the photo desktop in a fixed `.tp-stage` (`ringGlass`, [design-core](design-core.md)). Inspector: Look's four cards (`THEME_ART`), theme sliders, **Pills** (Same as panels or `PILL_KEYS` sliders; Colour, Hover colour `colorSeg`s), **Reset**.
   - Without blur: Flat in use (`used()`; previews, the welcome desk too), glass cards disabled, a note; only a Flat click saves. `settings.css` `:root` keeps stock Acrylic's `--pill-*` / `--gl-*` for shelf and File search preview.
 
+### RustyFiles' look (`look.rs`)
+Only in the copy of [RustyFiles' store](rustyfiles.md), unless `rustyfilesLook` is off: Rondell wears that file manager's look and follows each change. Any other copy reads and watches nothing.
+- File: `look::file`: `RUSTYFILES_LOOK` (store's copy and test builds only: an installed Rondell can inherit it), else `<root>\look.json`. Version 1, at most 64 KB; numbers clamped, unknown keys skipped. A missing or broken file changes nothing: the last look stays, or Rondell's own.
+- `look::sync` (`App::set_theme`: at start, before a window shows, and on each save) reads it and starts or stops the worker `follow`. That waits on a change notification of the folder and a stop event, and sends `CoreMsg::Look` when the look differs. `App::relook` puts it on everything on screen; a held ring keeps its pills' own colours until it closes.
+- Glass: `Look::theme` replaces settings `theme`. `Theme::base` (the window colour, light or dark) lies under every surface, a named look's too: the text on it is RustyFiles'. A light base has black edges and a light `NOTE_LEVEL` floor.
+
+| Material | Worn as | Panel, pill tint | Blur, saturation |
+| :--- | :--- | :--- | :--- |
+| `solid`, theme `black` | Flat | opaque | none |
+| `acrylic` | Acrylic | 70 %, 55 % | host, 110 % |
+| `mica`, `mica_alt` | Acrylic | 85 %, 80 % | host, 110 % |
+| `glass` | Liquid (rim, sheen, border, shadow) | 30 + tint / 2, 25 + tint / 2 | 30 + 0.3 × frost, 100 + 1.15 × saturation |
+
+  - `refraction` is not drawn: Composition has no displacement.
+- Native inks: `look::paint` sets `Ink` and `Type` on the `Overlay` and the `PanelHeader`, each with its own globals. A light look turns white alphas black. Rust takes `look::t1`, `t2`, `accent`; `look::mark` gives a white provider mark the text colour. A pill without AI hovers in the accent, as does a white model colour in a light look (`Look::hover_color`); other model colours stay.
+- Text on the accent and the accent as text keep 4.5:1 for any accent (`on_accent`, `accent_ink`).
+- Font: the file's when installed (`fonts::valid`), else Geist; `Type.k` is 0.96 for Geist, else 1, times the text size (87–125 %). Ring pills grow with a larger text, never shrink.
+- Pages: every scheme serves `look.css` (`look::css`; empty without a look), the last sheet in each page's head. `Panel::relook` swaps it with no reload. Text size: page zoom with the window grown alike (`look::zoomed`, `Frame::set_zoom`); the chat panel by `--look-size`, times its own text size (`template.html` `--fs`); its `look` event refits the composer. A page's `screenX` stays in the screen's px under zoom, so a drag counts the monitor's scale alone (`Settings::drag`, `Frame::resized`).
+- Settings' window is opaque in every material.
+- Tests: `cargo test look::`, `tests/rustyfiles-look.test.js` (its sheets: `RONDELL_FIXTURES=1 cargo test page_tests`), `noblur_shots`.
+
 ## Look
 Logical px unless noted. Nothing draws in the `TAP_R` circle around the cursor.
 
@@ -146,6 +168,7 @@ Slint colours come only from `Ink` in `ui/tokens.slint` (Rust: `pure::palette`; 
 - **N16** Make glass only with `Comp::shape` in a `Surface` kind, so the theme and `restyle` reach it.
 - **N106** Where Windows can't blur, every surface wears the Flat theme with the user's Flat values (`Theme::as_flat`), not the black host backdrop; the saved theme stays.
 - **N17** Keep `pure.rs` and its `rings.js` / `look.js` twins equal: `THEMES`, `ring_layout` / `ringLayout` (`rings.js`), `sphere_slots` / `sphereRest` (`look.js`), `look_id` / `lookOf`, `name_tag` / `nameTagAt`, `fixed_spot` / `FIXED_LAYOUTS`. `tests/fixtures/` tie all but `THEMES` (keys, limits) and `FIXED_LAYOUTS`.
+- **N137** Rust takes text and accent colours from `look.rs` (`t1`, `t2`, `accent`), never `pure::palette`, and a new `Ink` colour goes in `look.rs` `inks!`: else it stays dark in a light RustyFiles look.
 - **T48** Never hide a Slint window with `win::show(h, false)`: without WM_PAINT its throttle wakes the UI thread every frame; keep it shown, region empty.
 - **T50** The region clips Slint's partial presents, so a part new to it shows what was drawn there before (a closed ring's labels): `update_region` moves the empty `repaint-*` box over it (`pure::repaint_box`).
 - **T10** A sphere's `Item::rect` must stay the ellipse's box (`sphere_tick`); the close, hit tests and `update_region` read it.

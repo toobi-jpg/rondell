@@ -372,23 +372,23 @@ pub fn pill_color(settings: &Value, pill: &Value) -> String {
         return pill["color"].as_str().unwrap_or_default().to_string();
     }
     let ring = pill["id"].as_str().and_then(|id| ring_of_pill(settings, id)).unwrap_or(&Value::Null);
-    let hover = &look_theme(settings, ring, Some(pill)).unwrap_or(&settings["theme"])["hoverColor"];
+    // (RustyFiles' look has none)
+    let global = if crate::look::current().is_some() { &Value::Null } else { &settings["theme"] };
+    let hover = &look_theme(settings, ring, Some(pill)).unwrap_or(global)["hoverColor"];
     if is_hex_color(hover) {
         return hover.as_str().unwrap_or_default().to_string();
     }
     let family = pill_family(settings, pill);
     let own = &settings["pillColors"][family];
-    if is_hex_color(own) {
-        return own.as_str().unwrap_or_default().to_string();
-    }
-    match family {
+    let color = match family {
+        _ if is_hex_color(own) => own.as_str().unwrap_or_default(),
         "claude" => "#d97757",
         "gemini" => "#4285f4",
         "openai" | "jev" => "#ffffff",
         "local" => "#9bd8a9",
         _ => "#eeeae3",
-    }
-    .to_string()
+    };
+    crate::look::current().and_then(|l| l.hover_color(family, color)).unwrap_or_else(|| color.to_string())
 }
 
 // "auto" icons: a step's icon when the pill has no AI step. settings/pills.js AUTO_ICONS must agree
@@ -576,8 +576,11 @@ pub fn pill_hint(pill: &Value) -> String {
     }
 }
 
-// panel.theme; "system" follows Windows' app theme
+// panel.theme; "system" follows Windows' app theme; RustyFiles' look has its own (look.rs)
 fn panel_theme(settings: &Value) -> &'static str {
+    if let Some(look) = crate::look::current() {
+        return if look.light { "light" } else { "dark" };
+    }
     let theme = settings["panel"]["theme"].as_str().unwrap_or("system");
     if theme == "system" {
         let (mut light, mut size) = (0u32, 4u32);

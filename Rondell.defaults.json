@@ -293,6 +293,7 @@
   "keepPasted": false,
   "reduceMotion": false,
   "appearance": "system",
+  "rustyfilesLook": true,
   "noticeMs": 1100,
   "sounds": { "done": false, "error": false },
   "hotkeys": ["^Space"],

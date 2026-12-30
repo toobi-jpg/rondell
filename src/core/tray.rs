@@ -136,9 +136,9 @@ pub fn sync(settings: &Value, paused: bool) {
             return;
         }
         let Some(dir) = paths::startup_dir() else { return };
-        let exe = std::env::current_exe().unwrap_or_default();
+        let exe = crate::rustyfiles::steady_exe();
         with_com(|| {
-            if let Err(e) = sync_link(&dir, startup, &exe, paths::root()) {
+            if let Err(e) = sync_link(&dir, startup, &exe, exe.parent().unwrap_or(paths::root())) {
                 crate::log(&format!("start with windows: {e}"));
             }
         });
@@ -211,12 +211,11 @@ impl Core {
             }
             Item::Restart => {
                 // The new process waits for this one to end (main.rs, --restart)
-                let exe = std::env::current_exe().map_err(|e| e.to_string());
-                match exe.and_then(|exe| std::process::Command::new(exe).arg("--restart").spawn().map_err(|e| e.to_string())) {
+                match std::process::Command::new(crate::rustyfiles::steady_exe()).arg("--restart").spawn() {
                     Ok(_) => app.command(json!({"cmd": "quit"})),
                     Err(e) => {
                         crate::log(&format!("restart: {e}"));
-                        app.hud(&format!("Restart: {}", e.chars().take(50).collect::<String>()), 3000);
+                        app.hud(&format!("Restart: {}", e.to_string().chars().take(50).collect::<String>()), 3000);
                     }
                 }
             }
@@ -459,7 +458,7 @@ pub fn remove_link(dir: &Path, app: &Path) {
 }
 
 // `target` is a file in `folder` or below it (letter case aside; never through a "..")
-fn inside(target: &Path, folder: &Path) -> bool {
+pub fn inside(target: &Path, folder: &Path) -> bool {
     let lower = |p: &Path| p.to_string_lossy().to_lowercase().replace('/', "\\");
     let (t, f) = (lower(target), lower(folder));
     let f = f.trim_end_matches('\\');
@@ -520,6 +519,36 @@ mod tests {
         std::fs::write(&link, b"x").unwrap();
         remove_link(&d, app);
         assert!(link.exists(), "a file that isn't a shortcut stays");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // RustyFiles' store: the shortcut through its `current` junction outlives an update, and Remove still finds it
+    #[test]
+    fn a_shortcut_through_a_junction_keeps_that_path() {
+        let d = temp_dir("junction");
+        let home = d.join("rondell");
+        for version in ["1.1.0", "1.2.0"] {
+            std::fs::create_dir_all(home.join(version)).unwrap();
+            std::fs::write(home.join(version).join("rondell.exe"), version).unwrap();
+        }
+        let current = home.join("current");
+        let point = |version: &str| {
+            let _ = std::fs::remove_dir(&current);
+            let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&current).arg(home.join(version)).output().unwrap();
+            assert!(made.status.success(), "{made:?}");
+        };
+        point("1.1.0");
+        let exe = current.join("rondell.exe");
+        with_com(|| sync_link(&d, true, &exe, &current).unwrap());
+        point("1.2.0");
+        with_com(|| {
+            let (target, _) = read_link(&d.join(LINK)).unwrap();
+            assert!(same_path(&target, &exe), "{target:?}");
+            assert_eq!(std::fs::read_to_string(target).unwrap(), "1.2.0");
+        });
+        remove_link(&d, &home);
+        assert!(!d.join(LINK).exists());
+        let _ = std::fs::remove_dir(&current);
         let _ = std::fs::remove_dir_all(&d);
     }
 

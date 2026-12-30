@@ -98,6 +98,8 @@ function themePage() {
   if (themeLook !== 'global' && !hasLook(themeLook)) themeLook = 'global';
   const looks = S.settings.looks, look = () => looks.find(l => l.id === themeLook);
   let th = look() ? look().theme : S.settings.theme;
+  // RustyFiles' look has taken Global's place (S.look): Global's values are shown, dimmed
+  const taken = () => S.look && !look();
   // where Windows can't blur (S.noBlur) Rondell draws Flat whatever the saved name: the page shows and edits Flat then
   const used = () => S.noBlur ? 'flat' : th.name;
   const fields = h('div.th-fields.grp-rows', { role: 'group', 'aria-label': 'Theme values' });   // the sliders: one inspector group
@@ -186,9 +188,14 @@ function themePage() {
       onChange: v => { th.name = v; touch(); ringGlass(prev, false, th); paint(); },
     });
     const del = l && h('button.btn.ghost.danger', { type: 'button', onclick: () => delLook(l) }, ico('trash', 14), 'Delete look');
+    const follow = S.rustyfiles && h('div.ed-rows.th-follow', switchRow('Follow RustyFiles', null, S.settings.rustyfilesLook, on => { S.settings.rustyfilesLook = on; touch(); },
+      'Rondell takes its colours, font, text size and glass from RustyFiles. A ring or pill with a look of its own keeps that look.'));
     paint();
-    ringGlass(prev, false, th);
-    setKids(insp, lookRows, pick, h('section.grp', head, fields), h('section.grp', h('h3.gh', 'Pills'), pills), h('div.insp-foot', del, reset));
+    ringGlass(prev, false, taken() ? S.look.theme : th);
+    const values = [pick, h('section.grp', head, fields), h('section.grp', h('h3.gh', 'Pills'), pills)];
+    setKids(insp, follow, lookRows, values, h('div.insp-foot', del, reset));
+    [...values, reset].forEach(el => el.classList.remove('fixed'));
+    if (taken()) { fixed(...values); reset.disabled = true; } else reset.disabled = false;
   }
   build();
   return { cls: '.pv-desk', canvas: prev, insp };
@@ -517,8 +524,9 @@ const syncAnswerPreview = (el, pn) => {
   if (!el) return;
   const font = shownFont(pn.font);
   if (font === 'Geist') el.style.removeProperty('--answer-font'); else el.style.setProperty('--answer-font', cssFamily(font) + ', var(--font)');
-  Object.assign(el.dataset, { mode: pn.mode, theme: pn.theme === 'light' ? 'light' : 'dark', size: pn.textSize, view: pn.view, favicons: pn.favicons ? 'on' : 'off' });
-  ringGlass(el, pn.theme === 'light');
+  const light = S.look ? S.look.light : pn.theme === 'light';
+  Object.assign(el.dataset, { mode: pn.mode, theme: light ? 'light' : 'dark', size: pn.textSize, view: pn.view, favicons: pn.favicons ? 'on' : 'off' });
+  ringGlass(el, light);
   if (el.classList.contains('ou') !== pn.openui) { el.querySelector('.qs-body').replaceWith(qsBody(pn.openui)); el.classList.toggle('ou', pn.openui); }
 };
 
@@ -550,6 +558,7 @@ function answerPage() {
     options: [{ value: 'system', content: card('System', art.system) }, { value: 'light', content: card('Light', art.light) }, { value: 'dark', content: card('Dark', art.dark) }],
     onChange: v => { pn.theme = v; touch(); sync(); },
   });
+  if (S.look) fixed(theme);
   const view = radios({
     label: 'What the panel shows', wrapCls: 'mode-row three', btnCls: 'mode-card', value: pn.view,
     options: [{ value: 'minimal', content: card('Just the answer', art.minimal) }, { value: 'simple', content: card('With the model', art.simple) },
@@ -697,6 +706,7 @@ function systemPage() {
   // appearance: Settings' colours; System follows Windows' app mode
   const look = segmented({ label: 'Appearance', value: S.settings.appearance, onChange: v => { S.settings.appearance = v; applyAppearance(); touch(); },
     options: [['System', 'system'], ['Light', 'light'], ['Dark', 'dark']].map(([label, value]) => ({ label, value })) });
+  if (S.look) fixed(look);
   // sounds.done / error (engine end_sound): played once as it's turned on (soundPlay with no volume: 50 %, as Rondell plays it)
   const soundRow = (k, icon, name, help) => {
     const lbl = nid('sw');

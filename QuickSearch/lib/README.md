@@ -12,6 +12,7 @@ images and media after a click.
 | :--- | :--- |
 | `qs-page.js` | The page: answer, follow-ups, streaming (`window.qsStream`), history |
 | `qs-theme.js` | Picks light / dark before the page paints |
+| `look.css` | Empty; Rondell serves RustyFiles' look under this name in the copy of its store (`src/look.rs`) |
 | `menu.js`, `menu.css` | The popup and the list, shared with Settings. The files are `settings/menu.js` and `settings/menu.css`; Rondell serves and copies them under this name |
 
 ## Vendored
