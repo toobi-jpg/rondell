@@ -18,7 +18,7 @@ use windows::Win32::{
 };
 
 use super::{builtin, engine::text::uri_encode, launcher::apps::reg_string};
-use crate::{paths, pure, settings, win};
+use crate::{paths, pure, secrets, win};
 
 // The providers a model can be from (N38), with COMPAT's. Beside them only TypeSafe (Jev, core/jev.rs) is asked, and a
 // provider's key goes only to that provider. local: an OpenAI-compatible
@@ -254,8 +254,8 @@ pub fn provider_key(settings: &Value, provider: &str) -> (String, String) {
     let p = &settings["providers"][provider];
     let (env, key) = (p["env"].as_str().unwrap_or(""), p["key"].as_str().unwrap_or(""));
     match p["keySource"].as_str() {
-        Some("env") if !env.is_empty() => (settings::listed_env_value(env), format!("{env} not set")),
-        Some("paste") if !key.is_empty() => (settings::unprotect(key).unwrap_or_default().trim().to_string(), "API key can't be decrypted".into()),
+        Some("env") if !env.is_empty() => (secrets::listed_env_value(env), format!("{env} not set")),
+        Some("paste") if !key.is_empty() => (secrets::unprotect(key).unwrap_or_default().trim().to_string(), "API key can't be decrypted".into()),
         _ if is_local(provider) => (String::new(), String::new()),
         _ => (String::new(), "No API key set".into()),
     }
@@ -311,7 +311,7 @@ pub fn named_key(settings: &Value, name: &str) -> Result<(String, String), Strin
     let missing = || format!("API call: no key named {name}");
     let host = key_host(settings, name).ok_or_else(missing)?;
     let value = match named_entry(settings, name) {
-        Some(e) => settings::unprotect(e["key"].as_str().unwrap_or("")).unwrap_or_default().trim().to_string(),
+        Some(e) => secrets::unprotect(e["key"].as_str().unwrap_or("")).unwrap_or_default().trim().to_string(),
         None => provider_key(settings, name).0,
     };
     if value.is_empty() {
@@ -510,7 +510,7 @@ pub fn attach_named(provider: &str, files: &[(String, impl AsRef<Path>)], placeh
             format!("__QS_FILE_{}__", first + i + 1)
         } else {
             let bytes = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
-            settings::b64_encode(&bytes).ok_or_else(|| format!("{name} couldn't be read"))?
+            secrets::b64_encode(&bytes).ok_or_else(|| format!("{name} couldn't be read"))?
         };
         parts.push(file_part(provider, kind, &mime, &ext, name, &data));
     }
@@ -676,8 +676,8 @@ mod tests {
             (Some("api.mistral.ai".into()), Some("api.anthropic.com".into()), None, None)
         );
         assert!(COMPAT.iter().all(|c| host_of(c.id).is_some()), "every compatible provider's base has a host");
-        let s = json!({"apiKeys": [{"name": "github", "host": "api.github.com", "key": settings::protect(" t1 ").unwrap()}, {"name": "empty", "host": "a.com", "key": ""}],
-            "providers": {"openai": {"keySource": "paste", "key": settings::protect("sk-o").unwrap()}, "google": {"keySource": "none"}, "local": {"keySource": "none"}}});
+        let s = json!({"apiKeys": [{"name": "github", "host": "api.github.com", "key": secrets::protect(" t1 ").unwrap()}, {"name": "empty", "host": "a.com", "key": ""}],
+            "providers": {"openai": {"keySource": "paste", "key": secrets::protect("sk-o").unwrap()}, "google": {"keySource": "none"}, "local": {"keySource": "none"}}});
         assert_eq!(named_key(&s, "github"), Ok(("t1".into(), "api.github.com".into())));
         assert_eq!(named_key(&s, "openai"), Ok(("sk-o".into(), "api.openai.com".into())));
         for name in ["empty", "google", "local", "nope"] {

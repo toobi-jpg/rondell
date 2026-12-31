@@ -1,0 +1,791 @@
+// The light build's controls: every native window (Settings, the chat panel, the notes, the clipboard panel) is made of
+// these, so that they look and behave the same. Colours come from Ink, the font from Type (tokens.slint, overlay.slint):
+// look.rs puts RustyFiles' in their place. Sizes are Settings' (settings.css): a control is 30 px, a row 44 px.
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+
+// What lies behind a window's content: the window itself paints it (light/shell.rs sets it, see-through over glass)
+export global Base {
+    in-out property <color> window: #1b1b1b;
+    in-out property <color> side: #00000026;
+    in-out property <color> card: #ffffff0a;
+    in-out property <color> hair: #ffffff14;
+}
+
+// Icons (Iconoir, 24 x 24, stroked)
+export global Icons {
+    out property <string> close: "M 6.758 17.243 L 12.001 12 M 17.244 6.757 L 12.001 12 M 12.001 12 L 6.758 6.757 M 12.001 12 L 17.244 17.243";
+    out property <string> check: "M 5 13 L 9 17 L 19 7";
+    out property <string> down: "M 6 9 L 12 15 L 18 9";
+    out property <string> up: "M 6 15 L 12 9 L 18 15";
+    out property <string> right: "M 9 6 L 15 12 L 9 18";
+    out property <string> left: "M 15 6 L 9 12 L 15 18";
+    out property <string> plus: "M 6 12 L 12 12 M 18 12 L 12 12 M 12 12 L 12 6 M 12 12 L 12 18";
+    out property <string> search: "M 17 17 L 21 21 M 3 11 C 3 15.418 6.582 19 11 19 C 13.213 19 15.216 18.101 16.665 16.648 C 18.108 15.2 19 13.204 19 11 C 19 6.582 15.418 3 11 3 C 6.582 3 3 6.582 3 11 Z";
+    out property <string> trash: "M 20 9 L 18.005 20.346 C 17.837 21.303 17.006 22 16.035 22 L 7.965 22 C 6.994 22 6.163 21.303 5.995 20.346 L 4 9 M 21 6 L 15.375 6 M 3 6 L 8.625 6 M 8.625 6 L 8.625 4 C 8.625 2.895 9.52 2 10.625 2 L 13.375 2 C 14.48 2 15.375 2.895 15.375 4 L 15.375 6 M 8.625 6 L 15.375 6";
+    out property <string> more: "M 18 12.5 A 0.5 0.5 0 1 0 18 11.5 A 0.5 0.5 0 1 0 18 12.5 Z M 12 12.5 A 0.5 0.5 0 1 0 12 11.5 A 0.5 0.5 0 1 0 12 12.5 Z M 6 12.5 A 0.5 0.5 0 1 0 6 11.5 A 0.5 0.5 0 1 0 6 12.5 Z";
+    out property <string> copy: "M 19.4 20 L 9.6 20 C 9.269 20 9 19.731 9 19.4 L 9 9.6 C 9 9.269 9.269 9 9.6 9 L 19.4 9 C 19.731 9 20 9.269 20 9.6 L 20 19.4 C 20 19.731 19.731 20 19.4 20 Z M 15 9 L 15 4.6 C 15 4.269 14.731 4 14.4 4 L 4.6 4 C 4.269 4 4 4.269 4 4.6 L 4 14.4 C 4 14.731 4.269 15 4.6 15 L 9 15";
+    out property <string> warn: "M 20.043 21 L 3.957 21 C 2.418 21 1.455 19.335 2.222 18.001 L 10.265 4.013 C 11.034 2.675 12.966 2.675 13.735 4.013 L 21.778 18.001 C 22.545 19.335 21.582 21 20.043 21 Z M 12 9 L 12 13 M 12 17.01 L 12.01 16.999";
+}
+
+export component Glyph inherits Rectangle {
+    in property <string> icon;
+    in property <color> ink: Ink.t2;
+    in property <length> size: 18px;
+    in property <bool> filled;
+    width: size;
+    height: size;
+    Path {
+        viewbox-width: 24;
+        viewbox-height: 24;
+        width: root.size;
+        height: root.size;
+        commands: root.icon;
+        stroke: root.ink;
+        stroke-width: 1.5px;
+        fill: root.filled ? root.ink : transparent;
+        animate stroke { duration: 120ms; }
+    }
+}
+
+// Body text in the app's font and scale. Every Text of the light windows is one of these
+export component T inherits Text {
+    in property <length> size: 13px;
+    font-family: Type.family;
+    font-size: root.size * Type.k;
+    color: Ink.t1;
+    vertical-alignment: center;
+}
+
+// The keyboard's focus ring and its Enter and Space, laid over a control
+component Focus inherits FocusScope {
+    in property <length> r;
+    callback go;
+    focus-on-click: false;
+    key-pressed(e) => {
+        if (e.text == " " || e.text == Key.Return) {
+            root.go();
+            return accept;
+        }
+        reject
+    }
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: root.r + 2px;
+        border-width: root.has-focus ? 1.5px : 0;
+        border-color: Ink.line-hi;
+    }
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> primary;
+    in property <bool> quiet;      // no fill at rest
+    in property <bool> danger;
+    in property <bool> small;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: small ? 26px : 30px;
+    min-width: self.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: self.height / 2;
+    opacity: enabled ? 1 : 0.45;
+    background: primary ? (touch.pressed ? Ink.accent-p : touch.has-hover && enabled ? Ink.accent-h : Ink.accent)
+        : danger && touch.has-hover ? Ink.danger-soft
+        : touch.pressed ? Ink.press : touch.has-hover && enabled ? Ink.lift : quiet ? transparent : Ink.sel;
+    animate background { duration: 140ms; }
+    accessible-role: button;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: root.small ? 11px : 14px;
+        padding-right: self.padding-left;
+        spacing: 7px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph {
+                icon: root.icon;
+                size: 16px;
+                ink: root.primary ? Ink.on-accent : root.danger ? Ink.danger-ink : Ink.t1;
+            }
+        }
+        T {
+            text: root.text;
+            size: root.small ? 12px : 12.5px;
+            font-weight: 600;
+            color: root.primary ? Ink.on-accent : root.danger ? Ink.danger-ink : Ink.t1;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+    Focus {
+        r: root.border-radius;
+        enabled: root.enabled;
+        go => { root.clicked(); }
+    }
+}
+
+export component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;    // what it does, for screen readers and the tip
+    in property <bool> on;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    in property <length> size: 30px;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    opacity: enabled ? 1 : 0.4;
+    background: touch.pressed ? Ink.press : touch.has-hover && enabled ? (danger ? Ink.danger-soft : Ink.lift) : on ? Ink.sel : transparent;
+    animate background { duration: 140ms; }
+    accessible-role: button;
+    accessible-label: root.label;
+    Glyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        icon: root.icon;
+        size: root.size >= 28px ? 18px : 16px;
+        ink: touch.has-hover && root.danger ? Ink.danger-ink : root.on || touch.has-hover ? Ink.t1 : Ink.t2;
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if (root.enabled) { root.clicked(); } }
+    }
+    Focus {
+        r: root.border-radius;
+        enabled: root.enabled;
+        go => { root.clicked(); }
+    }
+}
+
+// 38 x 22. It never flips itself: `toggled` asks the owner, which sets `on`
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback toggled(bool);
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    opacity: enabled ? 1 : 0.45;
+    background: on ? Ink.accent : Ink.switch-off;
+    animate background { duration: 160ms; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    Rectangle {
+        x: root.on ? 19px : 3px;
+        y: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? Ink.on-accent : Ink.t1;
+        animate x { duration: 180ms; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if (root.enabled) { root.toggled(!root.on); } }
+    }
+    Focus {
+        r: root.border-radius;
+        enabled: root.enabled;
+        go => { root.toggled(!root.on); }
+    }
+}
+
+// One line of text. `edited` after each change, `done` on Enter or when the keyboard leaves
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <string> icon;     // a glyph before the text
+    in property <bool> secret;
+    in property <bool> number;
+    in property <bool> mono;
+    in property <bool> wrong;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    out property <int> caret: input.cursor-position-byte-offset;
+    out property <int> anchor: input.anchor-position-byte-offset;
+    property <length> lead: icon == "" ? 10px : 36px;
+    callback edited(string);
+    callback done(string);
+    callback key(KeyEvent) -> EventResult;
+    key(_) => { reject }
+    public function focus-now() { input.focus(); }
+    public function select-all() { input.select-all(); }
+    height: 30px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    clip: true;
+    opacity: enabled ? 1 : 0.45;
+    background: input.has-focus ? Ink.s2 : Ink.s1;
+    border-width: 1px;
+    border-color: wrong ? Ink.err-rim : input.has-focus ? Ink.line-hi : Ink.line;
+    animate border-color { duration: 140ms; }
+    forward-focus: input;
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+    if root.icon != "": Glyph {
+        x: 12px;
+        y: (parent.height - self.height) / 2;
+        size: 15px;
+        icon: root.icon;
+        ink: Ink.t3;
+    }
+    T {
+        x: root.lead;
+        width: parent.width - root.lead - 10px;
+        height: parent.height;
+        text: root.placeholder;
+        visible: input.text == "";
+        color: Ink.t3;
+        overflow: elide;
+    }
+    input := TextInput {
+        property <length> view: parent.width - root.lead - 10px;
+        x: root.lead + min(0px, max(self.view - self.width, self.view - 8px - self.cursor));
+        property <length> cursor;
+        width: max(self.view, self.preferred-width + 2px);
+        height: parent.height;
+        enabled: root.enabled;
+        single-line: true;
+        vertical-alignment: center;
+        input-type: root.secret ? InputType.password : root.number ? InputType.decimal : InputType.text;
+        font-family: root.mono ? "Cascadia Mono" : Type.family;
+        font-size: 13px * Type.k;
+        color: Ink.t1;
+        selection-background-color: Ink.accent-sel;
+        selection-foreground-color: Ink.t1;
+        cursor-position-changed(p) => { self.cursor = p.x; }
+        edited => { root.edited(self.text); }
+        accepted => { root.done(self.text); }
+        changed has-focus => { if (!self.has-focus) { root.done(self.text); } }
+        key-pressed(e) => { root.key(e) }
+    }
+}
+
+// The bar beside a scrolled view; drag it or click beside it
+component Bar inherits Rectangle {
+    in property <length> view;
+    in property <length> content;
+    in-out property <length> offset;   // the Flickable's content-y, never above 0
+    property <length> knob: max(28px, view * (view / max(content, 1px)));
+    property <length> room: max(1px, view - knob);
+    property <length> run: max(1px, content - view);
+    width: 10px;
+    visible: content > view + 1px;
+    Rectangle {
+        x: 3px;
+        y: -root.offset / root.run * root.room;
+        width: touch.has-hover || touch.pressed ? 6px : 4px;
+        height: root.knob;
+        border-radius: self.width / 2;
+        background: touch.has-hover || touch.pressed ? Ink.muted : Ink.line;
+    }
+    touch := TouchArea {
+        property <length> from;
+        moved => {
+            if (self.pressed) {
+                root.offset = -max(0px, min(root.run, self.from + (self.mouse-y - self.pressed-y) / root.room * root.run));
+            }
+        }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.from = -root.offset; } }
+    }
+}
+
+// A scrolled column. Its children lie in one vertical layout, 16 px from the edges
+export component Scroll inherits Rectangle {
+    in property <length> pad: 16px;
+    in property <length> gap: 10px;
+    in-out property <length> offset <=> flick.content-y;
+    out property <length> content: box.preferred-height;
+    clip: true;
+    public function to-end() { flick.content-y = min(0px, flick.height - box.preferred-height); }
+    public function to-top() { flick.content-y = 0px; }
+    flick := Flickable {
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, box.preferred-height);
+        box := VerticalLayout {
+            width: flick.width;
+            alignment: start;
+            padding: root.pad;
+            spacing: root.gap;
+            @children
+        }
+    }
+    Bar {
+        x: parent.width - self.width;
+        height: parent.height;
+        view: flick.height;
+        content: box.preferred-height;
+        offset <=> flick.content-y;
+    }
+}
+
+// Several lines of text, scrolled by the caret. Plain text only
+export component Area inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> mono;
+    in property <bool> bare;       // no box: the note's own text
+    in property <bool> read-only;
+    in property <bool> grows;      // its owner gives it `content` as its height and scrolls it itself (caret-moved)
+    out property <bool> has-focus: input.has-focus;
+    out property <length> content: input.preferred-height + 16px;
+    out property <length> caret-y;
+    out property <bool> at-start: input.cursor-position-byte-offset == 0 && input.anchor-position-byte-offset == 0;
+    out property <bool> on-first: caret-y < 8px;
+    out property <bool> on-last: input.preferred-height - caret-y < 26px * Type.k;
+    callback caret-moved(length);  // the caret's top in the text
+    callback edited(string);
+    callback done(string);
+    callback key(KeyEvent) -> EventResult;
+    key(_) => { reject }
+    public function focus-now() { input.focus(); }
+    public function select-all() { input.select-all(); }
+    public function copy() { input.copy(); }
+    public function caret-to(at: int) { input.focus(); input.set-selection-offsets(at, at); }
+    min-height: grows ? 0px : 60px;
+    border-radius: 8px;
+    clip: true;
+    background: bare ? transparent : input.has-focus ? Ink.s2 : Ink.s1;
+    border-width: bare ? 0 : 1px;
+    border-color: input.has-focus ? Ink.line-hi : Ink.line;
+    forward-focus: input;
+    T {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 24px;
+        visible: input.text == "";
+        text: root.placeholder;
+        color: Ink.t3;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    flick := Flickable {
+        interactive: false;
+        content-width: self.width;
+        content-height: max(self.height, input.preferred-height + 16px);
+        TouchArea {
+            mouse-cursor: MouseCursor.text;
+            clicked => { input.focus(); }
+        }
+        input := TextInput {
+            x: 10px;
+            y: 8px;
+            width: flick.width - 24px;
+            height: max(flick.height - 16px, self.preferred-height);
+            single-line: false;
+            wrap: word-wrap;
+            read-only: root.read-only;
+            font-family: root.mono ? "Cascadia Mono" : Type.family;
+            font-size: 13px * Type.k;
+            color: Ink.t1;
+            selection-background-color: Ink.accent-sel;
+            selection-foreground-color: Ink.t1;
+            cursor-position-changed(p) => {
+                root.caret-y = p.y;
+                if (root.grows) {
+                    root.caret-moved(p.y);
+                } else if (p.y + flick.content-y < 0px) {
+                    flick.content-y = -p.y;
+                } else if (p.y + 34px + flick.content-y > flick.height) {
+                    flick.content-y = min(0px, flick.height - p.y - 34px);
+                }
+            }
+            edited => { root.edited(self.text); }
+            changed has-focus => { if (!self.has-focus) { root.done(self.text); } }
+            key-pressed(e) => { root.key(e) }
+        }
+    }
+    Bar {
+        x: parent.width - self.width;
+        height: parent.height;
+        view: flick.height;
+        content: input.preferred-height + 16px;
+        offset <=> flick.content-y;
+    }
+}
+
+// A row of a popup list: 32 px, a check on the picked one
+export component Option inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> picked;
+    in property <bool> danger;
+    callback clicked;
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? (danger ? Ink.danger-soft : Ink.hover) : transparent;
+    accessible-role: list-item;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 9px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph { icon: root.icon; size: 16px; ink: root.danger ? Ink.danger-ink : Ink.t2; }
+        }
+        T {
+            text: root.text;
+            color: root.danger ? Ink.danger-ink : Ink.t1;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.picked: VerticalLayout {
+            alignment: center;
+            Glyph { icon: Icons.check; size: 16px; ink: Ink.t1; }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A dropdown. `current` is an index into `options`, -1 for none
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current: -1;
+    in property <string> placeholder: "Choose…";
+    in property <bool> enabled: true;
+    in property <bool> above;      // the list opens upwards (a control near the window's bottom)
+    in property <length> list-width: max(self.width, 160px);
+    callback picked(int);
+    property <length> list-height: min(292px, options.length * 32px + 10px);
+    height: 30px;
+    min-width: 120px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    opacity: enabled ? 1 : 0.45;
+    background: touch.has-hover && enabled ? Ink.lift : Ink.s3;
+    animate background { duration: 140ms; }
+    accessible-role: combobox;
+    accessible-value: current >= 0 && current < options.length ? options[current] : "";
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 7px;
+        spacing: 6px;
+        T {
+            text: root.current >= 0 && root.current < root.options.length ? root.options[root.current] : root.placeholder;
+            color: root.current >= 0 ? Ink.t1 : Ink.t3;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Glyph { icon: Icons.down; size: 16px; }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { if (root.enabled) { list.show(); } }
+    }
+    Focus {
+        r: root.border-radius;
+        enabled: root.enabled;
+        go => { list.show(); }
+    }
+    list := PopupWindow {
+        x: root.width - root.list-width;
+        y: root.above ? -root.list-height - 4px : root.height + 4px;
+        width: root.list-width;
+        height: root.list-height;
+        close-policy: close-on-click;
+        Rectangle {
+            border-radius: 10px;
+            background: Ink.pop;
+            border-width: 1px;
+            border-color: Ink.line;
+            clip: true;
+            Scroll {
+                pad: 5px;
+                gap: 0px;
+                for o[i] in root.options: Option {
+                    text: o;
+                    picked: i == root.current;
+                    clicked => { root.picked(i); }
+                }
+            }
+        }
+    }
+}
+
+// Two to four choices side by side
+export component Seg inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback picked(int);
+    height: 30px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 15px;
+    background: Ink.s3;
+    HorizontalLayout {
+        padding: 2px;
+        for o[i] in root.options: Rectangle {
+            border-radius: 13px;
+            background: i == root.current ? Ink.sel : touch.has-hover ? Ink.hover : transparent;
+            animate background { duration: 140ms; }
+            accessible-role: radio-button;
+            accessible-label: o;
+            accessible-checked: i == root.current;
+            HorizontalLayout {
+                padding-left: 13px;
+                padding-right: 13px;
+                T {
+                    text: o;
+                    size: 12.5px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    color: i == root.current ? Ink.t1 : Ink.t2;
+                }
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.picked(i); }
+            }
+            Focus {
+                r: 13px;
+                go => { root.picked(i); }
+            }
+        }
+    }
+}
+
+// A titled group of rows on one card
+export component Card inherits Rectangle {
+    in property <string> title;
+    vertical-stretch: 0;
+    VerticalLayout {
+        spacing: 8px;
+        if root.title != "": T {
+            text: root.title;
+            font-weight: 600;
+            size: 13.5px;
+        }
+        Rectangle {
+            border-radius: 14px;
+            background: Base.card;
+            clip: true;
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                padding-top: 3px;
+                padding-bottom: 3px;
+                @children
+            }
+        }
+    }
+}
+
+// The triangle of something that keeps a setting from working; its text shows on hover
+export component Warn inherits Rectangle {
+    in property <string> text;
+    out property <bool> hovered: over.has-hover;
+    width: 18px;
+    height: 18px;
+    Glyph { icon: Icons.warn; size: 16px; ink: Ink.warn; x: 1px; y: 1px; }
+    over := TouchArea { }
+    if over.has-hover: Rectangle {
+        x: 24px;
+        y: parent.height + 5px - self.height;   // several lines grow upwards: what lies below is drawn over it
+        width: tip.preferred-width + 20px;
+        height: max(28px, tip.preferred-height + 12px);
+        border-radius: 8px;
+        background: Ink.pop;
+        border-width: 1px;
+        border-color: Ink.line;
+        tip := T { text: root.text; size: 12px; }
+    }
+}
+
+// One setting: its name left, its control right (the children). `first` leaves out the line above it
+export component Row inherits Rectangle {
+    in property <string> title;
+    in property <bool> first;
+    in property <string> warn;     // a triangle after the name; its text shows on hover
+    min-height: 44px;
+    vertical-stretch: 0;
+    if !root.first: Rectangle {
+        y: 0;
+        height: 1px;
+        background: Base.hair;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        padding-top: 7px;
+        padding-bottom: 7px;
+        HorizontalLayout {
+            spacing: 7px;
+            horizontal-stretch: 1;
+            T {
+                text: root.title;
+                overflow: elide;
+                horizontal-stretch: root.warn == "" ? 1 : 0;
+            }
+            if root.warn != "": VerticalLayout {
+                alignment: center;
+                Warn { text: root.warn; }
+            }
+            if root.warn != "": Rectangle { horizontal-stretch: 1; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                spacing: 8px;
+                @children
+            }
+        }
+    }
+}
+
+// A row that is a switch: a click anywhere on it flips it
+export component SwitchRow inherits Row {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    Switch {
+        on: root.on;
+        enabled: root.enabled;
+        label: root.title;
+        toggled(v) => { root.toggled(v); }
+    }
+}
+
+// An entry of the window's left column
+export component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> on;
+    in property <length> indent;
+    in property <string> detail;   // a quiet second line
+    in property <bool> removable;  // a bin on hover
+    callback clicked;
+    callback removed;
+    height: detail == "" ? 34px : 46px;
+    border-radius: 10px;
+    background: on ? Ink.sel : touch.has-hover ? Ink.hover : transparent;
+    animate background { duration: 140ms; }
+    accessible-role: tab;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 10px + root.indent;
+        padding-right: root.removable && (touch.has-hover || bin.hovered) ? 38px : 8px;
+        spacing: 10px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph { icon: root.icon; size: 17px; ink: root.on || touch.has-hover ? Ink.t1 : Ink.t2; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            T {
+                text: root.text;
+                size: 13.5px;
+                font-weight: root.on ? 600 : 500;
+                color: root.on || touch.has-hover ? Ink.t1 : Ink.t2;
+                overflow: elide;
+            }
+            if root.detail != "": T {
+                text: root.detail;
+                size: 11.5px;
+                color: Ink.t3;
+                overflow: elide;
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    bin := IconBtn {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        size: 26px;
+        visible: root.removable && (touch.has-hover || self.hovered);
+        icon: Icons.trash;
+        label: "Delete";
+        danger: true;
+        clicked => { root.removed(); }
+    }
+    Focus {
+        r: root.border-radius;
+        go => { root.clicked(); }
+    }
+}
+
+// A question over the whole window, its content darkened. The children lie under the text
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> yes: "OK";
+    in property <string> no: "Cancel";   // "" for none
+    in property <bool> danger;
+    in property <bool> yes-enabled: true;
+    in property <length> box-width: 420px;
+    callback answer(bool);
+    background: #000000a0;
+    TouchArea { }                  // nothing under it takes a click
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.answer(false);
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        width: min(root.box-width, parent.width - 40px);
+        height: inner.preferred-height;
+        border-radius: 16px;
+        background: Ink.pop;
+        border-width: 1px;
+        border-color: Ink.line;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            T { text: root.title; size: 15px; font-weight: 600; wrap: word-wrap; }
+            if root.body != "": T { text: root.body; color: Ink.t2; wrap: word-wrap; }
+            @children
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                padding-top: 4px;
+                if root.no != "": Btn {
+                    text: root.no;
+                    clicked => { root.answer(false); }
+                }
+                Btn {
+                    text: root.yes;
+                    primary: !root.danger;
+                    danger: root.danger;
+                    enabled: root.yes-enabled;
+                    clicked => { root.answer(true); }
+                }
+            }
+        }
+    }
+}

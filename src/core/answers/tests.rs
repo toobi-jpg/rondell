@@ -1168,7 +1168,7 @@ fn generating_turn_media_done_history() {
     let conv: Value = serde_json::from_str(&std::fs::read_to_string(disk::sibling(&page, ".conv.json")).unwrap()).unwrap();
     assert_eq!(conv["messages"], json!([{"role": "user", "content": "Draw a fox"}, {"role": "assistant", "content": "[A picture]"}]));
 
-    let settings = json!({"providers": {"openai": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}});
+    let settings = json!({"providers": {"openai": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}});
     let (claim, cancel) = super::claim(&name, "f1", false).unwrap();
     let (turn, tmpl, makes) = making(port, || super::start_follow(&page, "Make it blue", "2026-11-04T10:00:00", "f1", "", &[], &settings, None)).unwrap();
     take_pushed();
@@ -1262,7 +1262,7 @@ fn a_retried_making_turn_keeps_its_prompt() {
     let page = a_page("gen-retry");
     making(port, || worker::run(make_job(&page, "", Vec::new(), None)));
     assert_eq!(disk::read_page_data(&page).unwrap()["retry"], true);
-    let settings = json!({"providers": {"openai": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}});
+    let settings = json!({"providers": {"openai": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}});
     let (claim, cancel) = super::claim(&page_name(&page), "r1", false).unwrap();
     let (turn, tmpl, makes) = making(port, || super::start_follow(&page, "Q?", "2026-11-04T10:00:00", "r1", "n0", &[], &settings, None)).unwrap();
     making(port, || worker::run(worker::Job { turn, page: page.clone(), template: tmpl, cancel, claim, done: None, shots: Vec::new(), makes }));

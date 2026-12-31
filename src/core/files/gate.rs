@@ -15,7 +15,9 @@ use windows::Win32::{
     System::{
         Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
         SystemInformation::{GetTickCount, GlobalMemoryStatusEx, MEMORYSTATUSEX},
-        Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes},
+        Threading::{
+            GetCurrentProcess, GetCurrentThread, GetProcessTimes, GetSystemTimes, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN, THREAD_MODE_BACKGROUND_END,
+        },
     },
     UI::{
         Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
@@ -24,6 +26,34 @@ use windows::Win32::{
 };
 
 use crate::core::builtin;
+
+// The thread's CPU, disk and memory priority low while it lives
+pub struct Background;
+
+impl Background {
+    pub fn begin() -> Background {
+        // Not in a test: any busy thread on the PC starves a background one, and tests wait for its work by the clock
+        if cfg!(test) {
+            return Background;
+        }
+        Background::always()
+    }
+
+    pub(super) fn always() -> Background {
+        unsafe {
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+        }
+        Background
+    }
+}
+
+impl Drop for Background {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+        }
+    }
+}
 
 // Input this recent counts as working
 pub const IDLE_AFTER: Duration = Duration::from_secs(60);

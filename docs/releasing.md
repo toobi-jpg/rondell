@@ -4,7 +4,7 @@ How a version of Rondell becomes the installer on the Releases page, and how ins
 
 ## Key files
 - `.github/workflows/release.yml` — runs on a pushed tag `v<version>`: the checks, the installer, a draft release
-- `tools/installer.ps1` — builds the installer, the update package and the ZIP, on GitHub and on your own PC
+- `tools/installer.ps1` — builds the installer, the update package and both ZIPs, on GitHub and on your own PC
 - `CHANGELOG.md` — a release's text is its part of this file
 - `src/update.rs` — how an installed copy finds, checks and applies an update ([architecture](architecture.md))
 
@@ -17,8 +17,8 @@ How a version of Rondell becomes the installer on the Releases page, and how ins
 4. Push the tag: `git tag v<version>`, then `git push origin v<version>`.
 5. Wait for the **Release** workflow. It stops when the tag is not the version in `Cargo.toml`, when `CHANGELOG.md` has no dated part for it, when a check of `.github/workflows/check.yml` fails, or when an installed copy, of this version or of the oldest one, would refuse the package or not find it in the feed.
 6. Open the draft on the Releases page. Download its `RondellApp-win-Setup.exe`, install it over the version before and try it.
-7. Try the ZIP too ([rustyfiles](rustyfiles.md)), then publish the draft as the latest release. Installed copies look once a day, so they have it within a day or two.
-8. Bring the new ZIP into RustyFiles' add-on list.
+7. Try RustyRing's ZIP too ([rustyfiles](rustyfiles.md)), then publish the draft as the latest release. Installed copies look once a day, so they have it within a day or two.
+8. Bring RustyRing's new ZIP into RustyFiles' add-on list.
 9. Check that an installed copy of an older version takes the update: start it, wait until `%LOCALAPPDATA%\Rondell\rondell.log` says `update: <version> ready for the next start`, and start it again. A copy that has looked today looks again tomorrow: to try it at once, exit it and delete `%LOCALAPPDATA%\Rondell\update.json` first.
 
 A release with a fault: publish a fixed one with a new number, or delete the release, and the one before is the latest again. A copy that has the faulty package but hasn't started with it yet drops it at its next daily look. A copy whose last run ended badly looks as soon as it starts.
@@ -29,7 +29,8 @@ A release with a fault: publish a fixed one with a new number, or delete the rel
 | `RondellApp-win-Setup.exe` | people: the installer |
 | `RondellApp-<version>-full.nupkg` | installed copies: the package they update themselves with |
 | `releases.win.json` | installed copies: the feed. It names the package, its size and its SHA-256 |
-| `rondell-<version>-x64.zip` | RustyFiles' add-on store ([rustyfiles](rustyfiles.md)) |
+| `rondell-<version>-x64.zip` | trying Rondell as a RustyFiles add-on ([rustyfiles](rustyfiles.md)) |
+| `rustyring-<version>-x64.zip` | RustyFiles' add-on store: the light build ([light-build](light-build.md)) |
 
 Installed copies ask for `releases.win.json` at `releases/latest/download/` of the repository that built them, and for the package beside it. So the latest release needs these three files under these names.
 

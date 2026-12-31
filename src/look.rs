@@ -514,6 +514,17 @@ fn to_color((r, g, b): Rgb) -> Color {
     Color::from_rgb_u8(r, g, b)
 }
 
+// The light build's own windows (light/shell.rs): whether they are light, and their ground
+#[cfg(not(feature = "full"))]
+pub fn is_light() -> bool {
+    current().is_some_and(|l| l.light)
+}
+
+#[cfg(not(feature = "full"))]
+pub fn window_color() -> Color {
+    current().map_or_else(|| Color::from_rgb_u8(0x1b, 0x1b, 0x1b), |l| to_color(l.base))
+}
+
 // text_percent as a factor: the native text's, and the zoom of Settings', the notes' and the clipboard panel's pages, whose
 // windows grow with it
 pub fn zoom() -> f32 {

@@ -210,7 +210,7 @@ pub fn page_url(id: Value) -> Value {
     let command = id.as_str().unwrap_or("").to_string();
     let icon = with_com(|| low(|| make(&command)));
     keep(&command, icon.clone());
-    let url = icon.and_then(|p| std::fs::read(p).ok()).and_then(|png| crate::settings::b64_encode(&png)).map(|b| format!("data:image/png;base64,{b}"));
+    let url = icon.and_then(|p| std::fs::read(p).ok()).and_then(|png| crate::secrets::b64_encode(&png)).map(|b| format!("data:image/png;base64,{b}"));
     json!({"op": "programIcon", "id": id, "url": url})
 }
 

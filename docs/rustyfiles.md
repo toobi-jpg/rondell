@@ -1,6 +1,6 @@
 # RustyFiles add-on
 
-[RustyFiles](https://github.com/gelenmedya/rustyfiles) is a file manager with a store for add-ons. An add-on is a separate program: the store downloads a ZIP, starts what is in it, and updates and removes it. Rondell in that store is the same `rondell.exe` that the installer has. Where the exe lies tells it that it is the store's copy.
+[RustyFiles](https://github.com/gelenmedya/rustyfiles) is a file manager with a store for add-ons. An add-on is a separate program: the store downloads a ZIP, starts what is in it, and updates and removes it. The one in that store is RustyRing, the light build ([light-build](light-build.md)). Full Rondell can be an add-on too, with the same `rondell.exe` that the installer has. Where the exe lies tells it that it is the store's copy. This page names Rondell's folders and files; RustyRing's have `rustyring` and `RustyRing` in their place (`src/brand.rs`).
 
 ## Key files
 - `src/rustyfiles.rs` — the store's copy: where it is, taking over after an update, `--uninstall`
@@ -49,15 +49,15 @@ RustyFiles starts `rondell.exe --uninstall` and waits up to 120 seconds. Then it
 2. Read its size and SHA-256: `gh release view v<version> --json assets`.
 3. In a fork of RustyFiles, add the entry below to its add-on list, or change `version`, `url`, `size`, `sha256` and `icon` in it.
 4. Run RustyFiles' own check of the list, `.\scripts\cargo-guard.cmd test -p rf-app --lib addons`.
-5. Open a pull request, "Rondell joins the add-on list" or "Rondell in the add-on list is `<version>`". A reviewer reads the tagged source and has VirusTotal scan the ZIP.
+5. Open a pull request, "RustyRing joins the add-on list" or "RustyRing in the add-on list is `<version>`". A reviewer reads the tagged source and has VirusTotal scan the ZIP.
 
 To try a ZIP before that, set `RUSTYFILES_ADDONS_MANIFEST` to a list of your own with the ZIP's path as `url`, and start a test copy of RustyFiles, as its add-on guide describes.
 
 ```json
 {
-  "id": "rondell",
-  "name": "Rondell",
-  "version": "1.1.0",
+  "id": "rustyring",
+  "name": "RustyRing",
+  "version": "1.2.0",
   "license": "GPL-3.0-only",
   "source": "https://github.com/toobi-jpg/rondell",
   "by": "community",
@@ -65,16 +65,16 @@ To try a ZIP before that, set `RUSTYFILES_ADDONS_MANIFEST` to a list of your own
   "experimental": true,
   "files": {
     "x64": {
-      "url": "https://github.com/toobi-jpg/rondell/releases/download/v1.1.0/rondell-1.1.0-x64.zip",
+      "url": "https://github.com/toobi-jpg/rondell/releases/download/v1.2.0/rustyring-1.2.0-x64.zip",
       "sha256": "<64 hex digits>",
       "size": 0
     }
   },
   "uninstall": "--uninstall",
-  "icon": "https://raw.githubusercontent.com/toobi-jpg/rondell/v1.1.0/assets/rondell.png",
+  "icon": "https://raw.githubusercontent.com/toobi-jpg/rondell/v1.2.0/assets/light/rustyring.png",
   "summary": "A ring of actions at your cursor for selected text and files.",
-  "description": "Select text or files, hold a key, and a ring of actions opens at your cursor: rewrite, translate or fix text in place, rename files, convert pictures, find files, take notes, reuse what you copied. Each action is a list of steps that you can change, and every app can have its own ring. Rondell follows rustyfiles' theme, colours, accent, font, text size and window material. It has no account and no telemetry, and rustyfiles updates it. It goes online only for what you use: an AI action sends your text to the provider you chose with your own key, and Build with agent sends your description to Google. The chat panel gets the icons of an answer's sources from Google. Search and Translate open your browser. Models for your PC come from Hugging Face and GitHub when you click Download. They also start by themselves when you turn on file search, a rule on what the selection is, or follow-ups to recent answers. Rondell uses a keyboard and mouse hook for its hotkeys. It registers rondell:// links for your Windows user, and starts with Windows only if you turn that on. Remove takes both away.",
-  "usage": "Press Open and follow the welcome. Afterwards Rondell stays near the clock: press Open again, or double-click its icon, for Settings. The switch Follow RustyFiles in Settings, Theme, brings back Rondell's own look. Settings and answers are in %APPDATA%\\Rondell, notes and models in %LOCALAPPDATA%\\Rondell. They stay when you remove Rondell, which only asks whether to delete the models and the search index. A Rondell from its own installer shares them.",
+  "description": "Select text or files, hold a key, and a ring of actions opens at your cursor: rewrite, translate or fix text in place, rename files, convert pictures, take notes, reuse what you copied. Each action is a list of steps that you can change, and every app can have its own ring. RustyRing is the light version of Rondell, made for rustyfiles: native windows, no WebView2, and no file search, because rustyfiles has its own. It follows rustyfiles' theme, colours, accent, font, text size and window material. It has no account and no telemetry, and rustyfiles updates it. It goes online only for what you use: an AI action sends your text to the provider you chose with your own key. Search and Translate open your browser. Models for your PC come from Hugging Face and GitHub when you click Download. They also start by themselves when you use a rule on what the selection is, or follow-ups to recent answers. RustyRing uses a keyboard and mouse hook for its hotkeys. It registers rustyring:// links for your Windows user, and starts with Windows only if you turn that on. Remove takes both away.",
+  "usage": "Press Open: Settings opens, where you pick the hotkey and, if you want AI, a provider. Afterwards RustyRing stays near the clock: press Open again, or double-click its icon, for Settings. Settings and answers are in %APPDATA%\\RustyRing, notes and models in %LOCALAPPDATA%\\RustyRing. They stay when you remove RustyRing, which only asks whether to delete the models.",
   "screenshots": []
 }
 ```

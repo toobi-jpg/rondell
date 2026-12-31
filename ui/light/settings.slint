@@ -1,0 +1,79 @@
+// The light build's Settings window: the rings and the pages in the left column, the picked one beside it
+import { Base, Icons, NavItem, Scroll, Glyph, T } from "controls.slint";
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+import { AskDialog, Ask, Prefs, PrefsPage, PrefCard, PrefRow } from "pages/prefs.slint";
+import { StartPage } from "pages/start.slint";
+import { NavRing, Rings, RingsPage } from "rings.slint";
+export { Ask, Prefs, PrefCard, PrefRow, NavRing, Rings }
+
+struct NavPage { id: string, name: string, icon: string }
+
+export component SettingsWindow inherits Window {
+    in-out property <string> page: "general";   // a page's id, "rings", or "start": the first run
+    in property <string> title-text;            // the page's heading
+    callback go(string);
+    callback start-done();
+    property <[NavPage]> pages: [
+        { id: "general", name: "General", icon: "M 9 6 V 18 M 15 6 V 18 M 9 6 C 9 4.343 7.657 3 6 3 C 4.343 3 3 4.343 3 6 C 3 7.657 4.343 9 6 9 H 18 C 19.657 9 21 7.657 21 6 C 21 4.343 19.657 3 18 3 C 16.343 3 15 4.343 15 6 M 9 18 C 9 19.657 7.657 21 6 21 C 4.343 21 3 19.657 3 18 C 3 16.343 4.343 15 6 15 H 18 C 19.657 15 21 16.343 21 18 C 21 19.657 19.657 21 18 21 C 16.343 21 15 19.657 15 18" },
+        { id: "ai", name: "AI", icon: "M 8 15 C 12.875 15 15 12.949 15 8 C 15 12.949 17.11 15 22 15 C 17.11 15 15 17.11 15 22 C 15 17.11 12.875 15 8 15 Z M 2 6.5 C 5.134 6.5 6.5 5.182 6.5 2 C 6.5 5.182 7.857 6.5 11 6.5 C 7.857 6.5 6.5 7.857 6.5 11 C 6.5 7.857 5.134 6.5 2 6.5 Z" },
+        { id: "look", name: "Look", icon: "M 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 17.523 2 22 6.477 22 12 C 22 17.523 17.523 22 12 22 Z M 12 16 C 9.791 16 8 14.209 8 12 C 8 9.791 9.791 8 12 8 C 14.209 8 16 9.791 16 12 C 16 14.209 14.209 16 12 16 Z M 12 2 V 8 M 12 16 V 22 M 2 12 H 8 M 16 12 H 22 M 4.929 4.929 L 9.172 9.171 M 14.828 14.829 L 19.071 19.071 M 4.929 19.071 L 9.172 14.829 M 14.828 9.171 L 19.071 4.929" },
+        { id: "panels", name: "Chat and notes", icon: "M 7.5 22 C 10.538 22 13 19.538 13 16.5 C 13 13.462 10.538 11 7.5 11 C 4.462 11 2 13.462 2 16.5 C 2 17.502 2.268 18.441 2.736 19.25 L 2.275 21.725 L 4.75 21.264 C 5.559 21.732 6.498 22 7.5 22 Z M 15.282 17.898 C 16.259 17.741 17.176 17.407 18 16.93 L 21.6 17.6 L 20.93 14 C 21.61 12.823 22 11.457 22 10 C 22 5.582 18.418 2 14 2 C 9.973 2 6.64 4.976 6.082 8.849" },
+        { id: "voice", name: "Voice", icon: "M 12 2 L 12 2 A 3 3 0 0 1 15 5 L 15 11 A 3 3 0 0 1 12 14 L 12 14 A 3 3 0 0 1 9 11 L 9 5 A 3 3 0 0 1 12 2 Z M 5 10 V 11 C 5 14.866 8.134 18 12 18 V 18 V 18 C 15.866 18 19 14.866 19 11 V 10 M 12 18 V 22 M 12 22 H 9 M 12 22 H 15" },
+        { id: "media", name: "Mouse and media", icon: "M 1 13.857 V 10.143 C 1 9.038 1.895 8.143 3 8.143 H 5.9 C 6.096 8.143 6.287 8.085 6.45 7.978 L 12.45 4.022 C 13.114 3.584 14 4.061 14 4.857 V 19.143 C 14 19.939 13.114 20.416 12.45 19.978 L 6.45 16.022 C 6.287 15.915 6.096 15.857 5.9 15.857 H 3 C 1.895 15.857 1 14.962 1 13.857 Z M 17.5 7.5 C 17.5 7.5 19 9 19 11.5 C 19 14 17.5 15.5 17.5 15.5 M 20.5 4.5 C 20.5 4.5 23 7 23 11.5 C 23 16 20.5 18.5 20.5 18.5" },
+        { id: "about", name: "About", icon: "M 12 11.5 V 16.5 M 12 7.51 L 12.01 7.499 M 12 22 C 17.523 22 22 17.523 22 12 C 22 6.477 17.523 2 12 2 C 6.477 2 2 6.477 2 12 C 2 17.523 6.477 22 12 22 Z" },
+    ];
+    title: "RustyRing Settings";
+    default-font-family: Type.family;
+    background: Base.window;
+    preferred-width: 900px;
+    preferred-height: 640px;
+    min-width: 720px;
+    min-height: 480px;
+    if page != "start": HorizontalLayout {
+        Rectangle {
+            width: 196px;
+            background: Base.side;
+            Scroll {
+                pad: 10px;
+                gap: 2px;
+                for r in Rings.list: Rectangle {
+                    height: 34px;
+                    opacity: r.on ? 1 : 0.5;
+                    NavItem {
+                        text: r.name;
+                        icon: "M 12 22 C 17.523 22 22 17.523 22 12 C 22 6.477 17.523 2 12 2 C 6.477 2 2 6.477 2 12 C 2 17.523 6.477 22 12 22 Z";
+                        indent: r.sub ? 14px : 0px;
+                        on: root.page == "rings" && Rings.current == r.id;
+                        clicked => {
+                            root.go("rings");
+                            Rings.open(r.id);
+                        }
+                    }
+                }
+                NavItem {
+                    text: "New ring";
+                    icon: Icons.plus;
+                    clicked => {
+                        root.go("rings");
+                        Rings.add();
+                    }
+                }
+                Rectangle { height: 14px; }
+                for p in root.pages: NavItem {
+                    text: p.name;
+                    icon: p.icon;
+                    on: root.page == p.id;
+                    clicked => { root.go(p.id); }
+                }
+            }
+        }
+        if root.page == "rings": RingsPage { horizontal-stretch: 1; }
+        if root.page != "rings": PrefsPage { title: root.title-text; horizontal-stretch: 1; }
+    }
+    if page == "start": StartPage {
+        title: root.title-text;
+        done => { root.start-done(); }
+    }
+    if Ask.title != "": AskDialog { }
+}
