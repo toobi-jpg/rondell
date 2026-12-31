@@ -85,7 +85,7 @@ pub fn key_refs(templates: &[&str]) -> Vec<String> {
 
 // The {name} spans of a template: (start, end, name), left to right: a name of letters and digits of any script and _
 // (a Set a value's id, set_name), a step's field {sN.field} (ASCII \w) or a key {key.<name>} (key_ref)
-fn var_spans(template: &str) -> Vec<(usize, usize, &str)> {
+pub fn var_spans(template: &str) -> Vec<(usize, usize, &str)> {
     let b = template.as_bytes();
     let word = |mut j: usize, any: bool| {
         for c in template[j..].chars().take_while(|&c| c == '_' || if any { c.is_alphanumeric() } else { c.is_ascii_alphanumeric() }) {

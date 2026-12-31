@@ -23,7 +23,7 @@ use crate::{
         screen, send, spawn_job, CancelToken, CoreMsg,
     },
     http, pure, qsguard,
-    settings::b64_encode,
+    secrets::b64_encode,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,7 +84,7 @@ pub struct Makes {
     pub takes_images: bool,
 }
 
-const NO_USE: &str = "That model doesn't write or make anything Rondell can use";
+const NO_USE: &str = concat!("That model doesn't write or make anything ", crate::brand::app_name!(), " can use");
 const NO_SORA: &str = "OpenAI removed Sora from its API";
 const NO_VEO: &str = "Google shut down Veo in the Gemini API";
 const NO_IMAGEN: &str = "Google shut down Imagen";
@@ -728,7 +728,6 @@ pub fn is_picture(mime: &str) -> bool {
 
 // --- A made file ---
 
-const MADE_PREFIX: &str = "Rondell.made-";
 static MADE_N: AtomicU64 = AtomicU64::new(1);
 
 // A test's own folder, so it can see what's left in it
@@ -746,7 +745,7 @@ fn made_dir() -> PathBuf {
 }
 
 fn made_name(ext: &str) -> String {
-    format!("{MADE_PREFIX}{}-{}.{ext}", std::process::id(), MADE_N.fetch_add(1, Ordering::Relaxed))
+    format!("{}{}-{}.{ext}", crate::brand::MADE_PREFIX, std::process::id(), MADE_N.fetch_add(1, Ordering::Relaxed))
 }
 
 // A file on disk that a run holds: gone when its last holder is, unless something outside needs it. Its path never reaches a
@@ -813,7 +812,7 @@ pub fn sweep_made() {
 // Exactly `Rondell.made-<pid>-<n>.<ext>`, a .part too, past its time
 fn made_stale(name: &str, own: u32, age: Duration) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let Some((pid, rest)) = name.strip_prefix(MADE_PREFIX).and_then(|r| r.split_once('-')) else { return false };
+    let Some((pid, rest)) = name.strip_prefix(crate::brand::MADE_PREFIX).and_then(|r| r.split_once('-')) else { return false };
     let Some((n, _)) = rest.split_once('.') else { return false };
     if !digits(pid) || !digits(n) {
         return false;
@@ -1433,6 +1432,7 @@ mod tests {
     }
 
     // The reply's own address is never followed: the file's id goes on the base
+    #[cfg(feature = "full")]
     #[test]
     fn omni_uri_then_file_active() {
         let uri = "http://127.0.0.1:1/evil/files/abc-1:download?alt=media";
@@ -1514,6 +1514,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn sweep_takes_only_ours_past_its_time() {
         let hour = Duration::from_secs(3600);

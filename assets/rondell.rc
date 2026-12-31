@@ -2,10 +2,10 @@
 #define CREATEPROCESS_MANIFEST_RESOURCE_ID 1
 
 // The first icon is the exe's own (Explorer, shortcuts, window classes); 2 and 3 are the tray's on a dark and a light
-// taskbar (core/tray.rs). All made by tools/brand.js.
-1 ICON "rondell.ico"
-2 ICON "tray-dark.ico"
-3 ICON "tray-light.ico"
+// taskbar (core/tray.rs). All made by tools/brand.js. The RONDELL_ICO* and the names are build.rs's: the light build has its own.
+1 ICON RONDELL_ICO
+2 ICON RONDELL_ICO_DARK
+3 ICON RONDELL_ICO_LIGHT
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "rondell.exe.manifest"
 
 // The RONDELL_VER_* macros come from Cargo.toml's version (build.rs). Literals, not winver.h's names: rc.exe's include
@@ -22,12 +22,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Rondell"
-            VALUE "FileDescription", "Rondell"
+            VALUE "FileDescription", RONDELL_NAME
             VALUE "FileVersion", RONDELL_VER_STR
-            VALUE "InternalName", "rondell"
+            VALUE "InternalName", RONDELL_ID
             VALUE "LegalCopyright", L"\x00A9 2026 the Rondell authors"
-            VALUE "OriginalFilename", "rondell.exe"
-            VALUE "ProductName", "Rondell"
+            VALUE "OriginalFilename", RONDELL_EXE
+            VALUE "ProductName", RONDELL_NAME
             VALUE "ProductVersion", RONDELL_VER_STR
 #ifdef RONDELL_SHIP
             VALUE "Comments", "ship"

@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.2.0 (2026-12-31)
+
+**RustyRing**, a light version of Rondell for the file manager RustyFiles.
+
+- RustyRing has the ring, the pills and their actions, AI, the chat panel, notes, clipboard history, dictation, music, volume and brightness. It has no file search, because RustyFiles has its own.
+- It needs no WebView2: every window is a native one.
+- It keeps its own settings and never touches Rondell's. You get it from RustyFiles' add-on store.
+- Rondell itself is unchanged.
+
 ## 1.1.0 (2026-12-31)
 
 Rondell can now be an add-on of the file manager RustyFiles.

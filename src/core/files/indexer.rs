@@ -19,13 +19,13 @@ use std::{
 };
 
 use windows::Win32::System::Threading::{
-    GetCurrentThread, SetThreadInformation, SetThreadPriority, ThreadPowerThrottling, THREAD_MODE_BACKGROUND_BEGIN, THREAD_MODE_BACKGROUND_END,
-    THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED, THREAD_POWER_THROTTLING_STATE,
+    GetCurrentThread, SetThreadInformation, ThreadPowerThrottling, THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+    THREAD_POWER_THROTTLING_STATE,
 };
 
 use super::{
     db::{self, Db, Known, NewFile},
-    gate::{Gate, Level, Pace, Why, HIGH, IDLE_AFTER},
+    gate::{Background, Gate, Level, Pace, Why, HIGH, IDLE_AFTER},
     rank, rules, text,
     walk::{self, Found, Stats},
     watch, Config,
@@ -116,34 +116,6 @@ pub fn wake() {
 
 fn wakes() -> u64 {
     *WAKES.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-// The thread's CPU, disk and memory priority low while it lives
-pub struct Background;
-
-impl Background {
-    pub fn begin() -> Background {
-        // Not in a test: any busy thread on the PC starves a background one, and tests wait for its work by the clock
-        if cfg!(test) {
-            return Background;
-        }
-        Background::always()
-    }
-
-    fn always() -> Background {
-        unsafe {
-            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
-        }
-        Background
-    }
-}
-
-impl Drop for Background {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
-        }
-    }
 }
 
 // The thread's EcoQoS: on, Windows runs it on efficient cores at a low clock (Windows 11; a no-op before); off, Windows

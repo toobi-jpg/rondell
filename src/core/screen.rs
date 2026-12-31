@@ -484,7 +484,7 @@ unsafe fn jpeg_on_white(f: &IWICImagingFactory, source: &IWICBitmapSource, tw: u
 const STRIP: usize = 16 << 20;
 
 // An image in memory, its first frame (the bytes must outlive it)
-unsafe fn decode(f: &IWICImagingFactory, bytes: &[u8]) -> windows::core::Result<IWICBitmapFrameDecode> {
+pub(crate) unsafe fn decode(f: &IWICImagingFactory, bytes: &[u8]) -> windows::core::Result<IWICBitmapFrameDecode> {
     let stream = f.CreateStream()?;
     stream.InitializeFromMemory(bytes)?;
     f.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)?.GetFrame(0)
@@ -499,7 +499,7 @@ pub fn number(area: [i32; 4]) -> u32 {
 }
 
 // WIC's factory on this worker (COM for the call's length)
-unsafe fn with_wic<T>(f: impl FnOnce(&IWICImagingFactory) -> windows::core::Result<T>) -> windows::core::Result<T> {
+pub(crate) unsafe fn with_wic<T>(f: impl FnOnce(&IWICImagingFactory) -> windows::core::Result<T>) -> windows::core::Result<T> {
     let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
     let out = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).and_then(|factory: IWICImagingFactory| f(&factory));
     if com {

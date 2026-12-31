@@ -5,21 +5,18 @@ use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel};
 use windows::{
-    core::w,
     Win32::{
         Foundation::{HWND, RECT},
         UI::{
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
             WindowsAndMessaging::{
-                GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic, IsWindow, IsWindowVisible, MessageBoxW, SetForegroundWindow, IDYES,
-                MB_ICONINFORMATION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, SM_SWAPBUTTON, WS_EX_NOACTIVATE,
+                GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SM_SWAPBUTTON, WS_EX_NOACTIVATE,
             },
         },
     },
@@ -851,6 +848,7 @@ impl Find {
     // been moved in, pointed at or used, the pointer isn't on it (hover only says the pointer moved there; a list can
     // grow under a still one), and it came within files::RERANK_WINDOW of the list (later, someone may be reading it
     // or about to press Enter): nothing moves under the user. Once.
+    #[cfg(feature = "full")]
     fn take_rank(&mut self, seq: u64, now: Instant, pointer_on_list: bool) -> bool {
         let soon = self.shown_at.is_some_and(|t| now.saturating_duration_since(t) <= core::files::RERANK_WINDOW);
         let ok = seq == self.shown && soon && !pointer_on_list && !self.settled && !self.stale();
@@ -1830,6 +1828,8 @@ impl App {
         core::tray::remove();
         core::emit(UiEvent::Exit);
         core::answers::stop_all();
+        #[cfg(not(feature = "full"))]
+        self.settings.keep_all_typed();
         self.notes.quit(&self.comp);
         self.clip.close(&self.comp, false);
         self.quit_by = Some(Instant::now() + QUIT_WAIT);
@@ -1839,7 +1839,8 @@ impl App {
     // pill: a right click on a ring pill asked for its editor
     pub fn open_settings(&mut self, pill: Option<&str>) {
         if !self.settings.open(pill.filter(|p| !p.is_empty())) {
-            offer_webview2();
+            #[cfg(feature = "full")]
+            crate::settings::offer_webview2();
         }
     }
 
@@ -3688,6 +3689,7 @@ impl App {
     // A Find files step's results (the "files" command: its query and what it found): the bar opens on them, from the
     // pill's status pill, or at the cursor when there's none. A search can take seconds (the model loading): a bar or
     // ring that opened meanwhile is what the user is on now, so the results are dropped then.
+    #[cfg(feature = "full")]
     fn find_open(&mut self, v: &Value) {
         if self.prompt.is_some() || self.ring.is_some() {
             return;
@@ -3801,7 +3803,11 @@ impl App {
             core::emit(UiEvent::AskTyped { ask, text: sent.map(str::to_string) });
         }
     }
+}
 
+// The Find files bar (the light build has none: light/find.rs)
+#[cfg(feature = "full")]
+impl App {
     // A search's reply (the "find" command): shown when it's this bar's and newer than what's shown
     fn find_reply(&mut self, v: &Value) {
         let seq = v["seq"].as_u64().unwrap_or(0);
@@ -3917,27 +3923,6 @@ impl App {
         self.ui.set_find_rows(ModelRc::new(VecModel::from(all)));
         drop(rebuild);
         core::files::thumbs::request_more(gen, find_icon_paths(&paths, &f.dirs), scale);
-    }
-
-    // A key for the picked row (Enter, Ctrl+Enter, Ctrl+C). While the list is out of date (the text changed and isn't
-    // searched yet, or its search is out), the text is searched now and the key waits for that list.
-    fn find_key(&mut self, pick: Pick) {
-        // a ring of bookmarks' Search: Enter opens the first match (Ctrl+C copies nothing)
-        if let Some(ring) = self.prompt.as_ref().and_then(|p| p.bm.clone()).filter(|_| !matches!(pick, Pick::Copy | Pick::Complete)) {
-            core::emit(UiEvent::BookmarkSearch { ring, typed: Typed::Enter(self.ui.get_prompt_text().to_string()) });
-            return;
-        }
-        let Some(f) = self.prompt.as_mut().and_then(|p| p.find.as_mut()) else { return };
-        if f.stale() {
-            f.then = Some(pick);
-            if f.due.is_some() {
-                f.due = Some(Instant::now());
-                self.find_tick();
-            }
-            return;
-        }
-        let (i, gen) = (f.picked as i32, f.gen);
-        self.find_do(i, gen, pick);
     }
 
     // A result of the list `gen` names opened (the bar closes), shown in its folder, or its path copied
@@ -4343,16 +4328,6 @@ impl App {
         }
     }
 
-    // The foreground the overlay holds with nothing of it up, or nobody holds, goes back to the window before the bar, as
-    // the bar's own close gives it (pure::front_back): while the overlay has it our keyboard hook isn't called (T35)
-    fn give_back_front(&self) {
-        let fg = unsafe { GetForegroundWindow() };
-        let front = pure::Front::of(fg.is_invalid(), fg == self.overlay || fg == self.comp.hwnd, unsafe { IsWindowVisible(fg) }.as_bool());
-        if pure::front_back(front, self.active()) {
-            give_foreground(self.overlay, self.bar_from.get());
-        }
-    }
-
     // A file went to the Recycle Bin: its row leaves the list, which is a new list (find-gen: places changed, N55)
     fn find_deleted(&mut self, path: &std::path::Path) {
         let gen = self.find_gens + 1;
@@ -4397,6 +4372,39 @@ impl App {
         let busy = (f.asked > f.shown && f.asked_at.is_some_and(|t| now >= t + FIND_SLOW)) || (f.later && !f.stale());
         if busy != self.ui.get_find_busy() {
             self.ui.set_find_busy(busy);
+        }
+    }
+}
+
+impl App {
+    // A key for the picked row (Enter, Ctrl+Enter, Ctrl+C). While the list is out of date (the text changed and isn't
+    // searched yet, or its search is out), the text is searched now and the key waits for that list.
+    fn find_key(&mut self, pick: Pick) {
+        // a ring of bookmarks' Search: Enter opens the first match (Ctrl+C copies nothing)
+        if let Some(ring) = self.prompt.as_ref().and_then(|p| p.bm.clone()).filter(|_| !matches!(pick, Pick::Copy | Pick::Complete)) {
+            core::emit(UiEvent::BookmarkSearch { ring, typed: Typed::Enter(self.ui.get_prompt_text().to_string()) });
+            return;
+        }
+        let Some(f) = self.prompt.as_mut().and_then(|p| p.find.as_mut()) else { return };
+        if f.stale() {
+            f.then = Some(pick);
+            if f.due.is_some() {
+                f.due = Some(Instant::now());
+                self.find_tick();
+            }
+            return;
+        }
+        let (i, gen) = (f.picked as i32, f.gen);
+        self.find_do(i, gen, pick);
+    }
+
+    // The foreground the overlay holds with nothing of it up, or nobody holds, goes back to the window before the bar, as
+    // the bar's own close gives it (pure::front_back): while the overlay has it our keyboard hook isn't called (T35)
+    fn give_back_front(&self) {
+        let fg = unsafe { GetForegroundWindow() };
+        let front = pure::Front::of(fg.is_invalid(), fg == self.overlay || fg == self.comp.hwnd, unsafe { IsWindowVisible(fg) }.as_bool());
+        if pure::front_back(front, self.active()) {
+            give_foreground(self.overlay, self.bar_from.get());
         }
     }
 
@@ -5489,26 +5497,6 @@ fn theme_of(t: &Value) -> Option<pure::Theme> {
     Some(theme)
 }
 
-// Settings had no WebView2 to show it in. The installer gets the runtime; the ZIP of RustyFiles' store can't, so the first
-// thing a new user would see is this question. One at a time, on a worker: it waits for its answer (N1)
-fn offer_webview2() {
-    static ASKING: AtomicBool = AtomicBool::new(false);
-    if ASKING.swap(true, Ordering::Relaxed) {
-        return;
-    }
-    let started = core::spawn_job("webview2", || {
-        let text = w!("Rondell shows Settings, notes and the chat panel with Microsoft's WebView2 Runtime. It isn't on this PC, or it didn't start.\n\nOpen Microsoft's download page? Afterwards, open Settings again from Rondell's icon near the clock.");
-        let flags = MB_YESNO | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST;
-        if unsafe { MessageBoxW(None, text, w!("Rondell"), flags) } == IDYES {
-            win::open_external("https://developer.microsoft.com/microsoft-edge/webview2/consumer/");
-        }
-        ASKING.store(false, Ordering::Relaxed);
-    });
-    if !started {
-        ASKING.store(false, Ordering::Relaxed);
-    }
-}
-
 fn hot_tint(rest: Color, r: u8, g: u8, b: u8, tint: f32) -> Color {
     let base = rest.A as f32 / 255.0 * (1.0 - tint);
     let a = tint + base;
@@ -5667,6 +5655,7 @@ fn find_reach(bar: R, list_h: f32, new_h: f32) -> R {
 
 // The rows of a newer list (find-meaning) to add under the one on screen (`paths`, its first `apps` rows apps): its files
 // the list lacks, in its order, while the files stay within files::SHOWN
+#[cfg(feature = "full")]
 fn find_added(paths: &[PathBuf], apps: usize, view: &FindView) -> Vec<usize> {
     let room = core::files::SHOWN.saturating_sub(paths.len().saturating_sub(apps));
     (view.apps..view.paths.len()).filter(|&i| !paths.contains(&view.paths[i])).take(room).collect()
@@ -5840,6 +5829,7 @@ mod tests {
 
     // While the meaning model loads the list is searched by words alone: no "No files match" yet; what the search by
     // meaning finds later is added under the rows (the files the list lacks, apps left out, 30 files at most)
+    #[cfg(feature = "full")]
     #[test]
     fn find_meaning_adds_below() {
         let f = |name: &str| json!({"name": name, "path": format!("C:/a/{name}"), "kind": "document", "meta": "", "snippet": ""});
@@ -6397,6 +6387,7 @@ mod tests {
 
     // The reranker's order applies to the list it was made for, once, and only while nobody has moved in it, pointed
     // at it or typed since, the pointer isn't on it and it's still new; an older list's (a stale reply) never applies
+    #[cfg(feature = "full")]
     #[test]
     fn find_reranks_untouched_lists() {
         let t0 = Instant::now();
@@ -6473,6 +6464,7 @@ mod tests {
     // composition visual, not Slint's: here the default theme's panel tint and border over a gradient, no blur). Synthetic files. Run
     //   RONDELL_SHOTS=<dir> cargo test find_bar_shots -- --ignored
     // for <dir>/prompt-files-results.png and -states.png
+    #[cfg(feature = "full")]
     #[test]
     #[ignore]
     fn find_bar_shots() {

@@ -9,6 +9,7 @@ mod kept;
 pub(crate) mod launch;
 pub mod model;
 pub(crate) mod rowacts;
+#[cfg(feature = "full")]
 pub(crate) mod shellmenu;
 pub mod text;
 
@@ -213,7 +214,18 @@ fn canned(mimic: &Value, pill: &str) -> String {
 // step finds files for what you type. A files step after other steps (an AI that picks the words) runs from the
 // normal bar, and opens the find bar on its query when it gets there.
 pub fn pill_finds_as_typed(pill: &Value) -> bool {
-    pill["steps"].as_array().and_then(|s| s.first()).is_some_and(|s| s["type"] == "files" && field(&s["query"]).trim_matches(WS).is_empty())
+    cfg!(feature = "full")
+        && pill["steps"].as_array().and_then(|s| s.first()).is_some_and(|s| s["type"] == "files" && field(&s["query"]).trim_matches(WS).is_empty())
+}
+
+// A step this build can't run: the light build has no file search
+pub fn step_missing(step: &Value) -> bool {
+    cfg!(not(feature = "full")) && step["type"] == "files"
+}
+
+// A pill made only of such steps: no ring shows it (rings::pill_shown)
+pub fn pill_missing(pill: &Value) -> bool {
+    pill["steps"].as_array().is_some_and(|s| !s.is_empty() && s.iter().all(step_missing))
 }
 
 // An ai step sends the selected files: the ring item's `files`
@@ -1802,7 +1814,7 @@ impl Exec {
             }
             _ => {
                 let label = field(&self.ctx.pill["label"]);
-                let title = if label.trim().is_empty() { "Rondell".to_string() } else { label };
+                let title = if label.trim().is_empty() { crate::brand::NAME.to_string() } else { label };
                 // Text that is one reference alone shows what a model made; a Screenshot's picture stays out: a page is a
                 // file for months (N42)
                 let template = field(&step["text"]);
@@ -1867,7 +1879,7 @@ impl Exec {
             "trim" => t.trim().to_string(),
             "sort" => pure::sort_lines(t),
             "dedupe" => pure::dedupe_lines(t),
-            "base64" => crate::settings::b64_encode(t.as_bytes()).ok_or("Text: couldn't encode it")?,
+            "base64" => crate::secrets::b64_encode(t.as_bytes()).ok_or("Text: couldn't encode it")?,
             "unbase64" => String::from_utf8(qsguard::base64_decode(t.trim()).ok_or("Text: not base64")?).map_err(|_| "Text: that base64 isn't text")?,
             "urlencode" => text::uri_encode(t),
             "urldecode" => pure::url_decode(t),
@@ -2458,9 +2470,18 @@ impl Exec {
         }
     }
 
+    // The light build has no file search: a Find files step in the user's settings says so and ends the pill
+    #[cfg(not(feature = "full"))]
+    fn files_step(&mut self, _step: &Value) -> bool {
+        self.fail();
+        self.step_hud(&format!("{} has no file search", crate::brand::NAME), 2500);
+        false
+    }
+
     // "Find files": searches file search's index for the step's query (empty: what was typed, else the selection) and
     // opens the prompt bar on it with what it found under it (App's find mode, where typing searches again); it ends the
     // pill. Try it searches too and names the first few.
+    #[cfg(feature = "full")]
     fn files_step(&mut self, step: &Value) -> bool {
         let q = match field(&step["query"]) {
             t if t.trim_matches(WS).is_empty() => {
@@ -4127,7 +4148,7 @@ fn note_command(n: &NoteStep, add: NoteAdd, press: &Press) -> Value {
         NoteAdd::Converted(png) => crate::notes_files::picture_as(&png, "Converted.png", "png"),
         NoteAdd::MadeFile(file, mime) => crate::notes_files::made_file(&file.path, &format!("Generated.{}", generate::ext_of(&mime))),
     };
-    c["files"] = made.iter().map(crate::notes::made_json).collect();
+    c["files"] = made.iter().map(crate::notes_model::made_json).collect();
     if let Some(h) = hud {
         c["hud"] = h.into();
     }
@@ -4228,7 +4249,7 @@ fn ask_ring(settings: &Value, pill: &Value, id: u64, options: &[String], yesno: 
 // A Screenshot's picture field: its thumbnail and the captured area's size. None: the thumbnail couldn't be made (the
 // step still worked).
 fn shot_picture(shot: &screen::Shot) -> Option<Value> {
-    let thumb = screen::thumb(&shot.jpeg).ok().and_then(|t| crate::settings::b64_encode(&t))?;
+    let thumb = screen::thumb(&shot.jpeg).ok().and_then(|t| crate::secrets::b64_encode(&t))?;
     let [left, top, right, bottom] = shot.area;
     Some(json!({"thumb": format!("data:image/jpeg;base64,{thumb}"), "w": right - left, "h": bottom - top}))
 }
@@ -4249,8 +4270,6 @@ fn found_fields(found: &jev::Found, area: Option<[i32; 4]>) -> Value {
     f
 }
 
-const SHOT_PREFIX: &str = "Rondell.screenshot-";
-
 // At startup and hourly (main.rs): Screenshot files an older Rondell left in %TEMP% (it wrote one for an ai step's
 // request). Another copy's younger than 10 minutes may be a live request's (one ends within 300 s)
 pub fn sweep_shots() {
@@ -4266,7 +4285,9 @@ pub fn sweep_shots() {
 // Exactly `Rondell.screenshot-<pid>-<n>.jpg` (an older Rondell's name) of a process other than `own`
 fn other_shot(name: &str, own: u32) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let Some((pid, n)) = name.strip_prefix(SHOT_PREFIX).and_then(|r| r.strip_suffix(".jpg")).and_then(|r| r.split_once('-')) else { return false };
+    let Some((pid, n)) = name.strip_prefix(crate::brand::SHOT_PREFIX).and_then(|r| r.strip_suffix(".jpg")).and_then(|r| r.split_once('-')) else {
+        return false;
+    };
     digits(pid) && digits(n) && pid.parse::<u32>().is_ok_and(|p| p != own)
 }
 
@@ -5488,7 +5509,7 @@ pub(crate) mod tests {
     }
 
     fn images_reply(png: &[u8]) -> String {
-        json!({"data": [{"b64_json": crate::settings::b64_encode(png).unwrap(), "media_type": "image/png"}]}).to_string()
+        json!({"data": [{"b64_json": crate::secrets::b64_encode(png).unwrap(), "media_type": "image/png"}]}).to_string()
     }
 
     fn gen_edit() -> (Value, Value) {
@@ -5497,7 +5518,7 @@ pub(crate) mod tests {
     }
 
     fn gen_settings(preset: &Value) -> Value {
-        json!({"providers": {"openai": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}, "models": [preset]})
+        json!({"providers": {"openai": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}, "models": [preset]})
     }
 
     // `f` with this thread's generate.rs on a server at `port`, and its paste_made recording
@@ -5529,7 +5550,7 @@ pub(crate) mod tests {
         assert!(sent.starts_with("POST /v1/images/edits HTTP"), "{sent}");
         let body: Value = serde_json::from_str(sent.split_once("\r\n\r\n").unwrap().1).unwrap();
         let refs: Vec<&str> = body["images"].as_array().unwrap().iter().map(|r| r["image_url"].as_str().unwrap()).collect();
-        let data = |b: &[u8]| format!("data:image/jpeg;base64,{}", crate::settings::b64_encode(b).unwrap());
+        let data = |b: &[u8]| format!("data:image/jpeg;base64,{}", crate::secrets::b64_encode(b).unwrap());
         assert_eq!(refs, [data(b"WHOLE"), data(b"CROP")], "whole screen, then the crop");
         assert_eq!(body["model"], "gpt-image-2.5-sunburst");
         assert_eq!(body["prompt"], "Modify the cropped region based on this instruction: Make the sky пурпурный. Use the full screen screenshot for context.");
@@ -5729,7 +5750,7 @@ pub(crate) mod tests {
         let written = || std::fs::read_dir(&dir).unwrap().count() - 1;
         let said = named.display().to_string();
         let preset = json!({"id": "g", "provider": "google", "model": "gemini-3-pro-image", "name": "G"});
-        let settings = json!({"providers": {"google": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}, "models": [preset]});
+        let settings = json!({"providers": {"google": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}, "models": [preset]});
         let ai = json!({"type": "ai", "id": "s1", "model": "g", "message": "Draw"});
         let reply = json!({"candidates": [{"content": {"parts": [{"text": said}]}, "finishReason": "STOP"}]}).to_string();
         let makes = generate::makes("google", "gemini-3-pro-image");
@@ -6074,6 +6095,7 @@ pub(crate) mod tests {
 
     // What isn't a picture is a file: the lone references stand for it, mixed text has no trace of its path, the other kind
     // says it wasn't made; an SVG is a file too, as WIC can't read it
+    #[cfg(feature = "full")]
     #[test]
     fn lone_refs_take_a_file() {
         let step = json!({"type": "ai", "id": "s4"});
@@ -6778,7 +6800,20 @@ pub(crate) mod tests {
         assert_eq!(said(&x), [("API call: a header needs Name: value".to_string(), false)]);
     }
 
+    // A Find files step in the user's settings: no ring shows a pill of it alone, and one that runs says why it ends
+    #[cfg(not(feature = "full"))]
+    #[test]
+    fn a_find_files_step_says_there_is_none() {
+        let find = json!({"input": "prompt", "steps": [{"type": "files", "query": ""}]});
+        assert!(pill_missing(&find) && !pill_finds_as_typed(&find) && rings::pill_hint(&find).is_empty());
+        assert!(!pill_missing(&json!({"steps": [{"type": "copy"}, {"type": "files"}]})) && !pill_missing(&json!({"steps": []})));
+        let mut x = exec(find.clone(), json!({}), "");
+        x.run_steps(find["steps"].as_array().unwrap(), 1).unwrap();
+        assert!(x.ctx.trace.iter().any(|e| !e.ok && e.text == "RustyRing has no file search"));
+    }
+
     // The startup sweep takes only another process's Screenshot files, by their exact name; a run writes none
+    #[cfg(feature = "full")]
     #[test]
     fn screenshot_files_swept() {
         assert!(other_shot("Rondell.screenshot-4242-0.jpg", 7));
@@ -6837,9 +6872,9 @@ pub(crate) mod tests {
         // the first reply echoes what it was sent: the key as it is, URL-encoded and inside JSON
         let echo = json!({"auth": "Bearer t/1 x", "url": "/sent?k=t%2F1%20x", "seen": {"k": "t/1 x"}}).to_string();
         let (port, server) = fake_server(vec![(200, echo.clone()), (200, "{}".into())]);
-        let settings = json!({"apiKeys": [{"name": "mine", "host": "127.0.0.1", "key": crate::settings::protect("t/1 x").unwrap()},
-            {"name": "other", "host": "api.github.com", "key": crate::settings::protect("o").unwrap()}, {"name": "bad", "host": "127.0.0.1", "key": "not a blob"},
-            {"name": "web", "host": "x.test", "key": crate::settings::protect("w").unwrap()}]});
+        let settings = json!({"apiKeys": [{"name": "mine", "host": "127.0.0.1", "key": crate::secrets::protect("t/1 x").unwrap()},
+            {"name": "other", "host": "api.github.com", "key": crate::secrets::protect("o").unwrap()}, {"name": "bad", "host": "127.0.0.1", "key": "not a blob"},
+            {"name": "web", "host": "x.test", "key": crate::secrets::protect("w").unwrap()}]});
         let api = |path: &str, key: &str| json!({"type": "api", "id": "s1", "url": format!("http://127.0.0.1:{port}/{path}?k={{key.mine}}"), "headers": format!("Authorization: Bearer {{key.{key}}}"), "fields": ["auth", "url", "seen"]});
         let run = |step: Value| {
             let pill = json!({"steps": [step]});
@@ -6893,9 +6928,9 @@ pub(crate) mod tests {
     #[test]
     fn api_call_key_never_in_body() {
         let (port, server) = fake_server(vec![(200, "{}".into())]);
-        let key = |name: &str, host: &str| json!({"name": name, "host": host, "key": crate::settings::protect("t1").unwrap()});
+        let key = |name: &str, host: &str| json!({"name": name, "host": host, "key": crate::secrets::protect("t1").unwrap()});
         let settings = json!({"apiKeys": [key("mine", "127.0.0.1"), key("loc", "localhost"), key("gw", "api.mistral.ai"), key("hook", "hooks.example.net")],
-            "providers": {"openai": {"keySource": "paste", "key": crate::settings::protect("sk-o").unwrap()}}});
+            "providers": {"openai": {"keySource": "paste", "key": crate::secrets::protect("sk-o").unwrap()}}});
         let to = |host: &str, path: &str, headers: &str, body: &str| json!({"type": "api", "method": "POST", "url": format!("{host}/{path}"), "headers": headers, "body": body});
         let local = format!("http://127.0.0.1:{port}");
         let post = |path: &str, headers: &str, body: &str| to(&local, path, headers, body);
@@ -6934,7 +6969,7 @@ pub(crate) mod tests {
     fn ask_ai_run_with(steps: Value, replies: Vec<(u16, Value)>, prompt: &str, sample: &str, setup: impl FnOnce(&mut Exec)) -> (Exec, Vec<String>) {
         let (port, server) = fake_server(replies.into_iter().map(|(status, body)| (status, body.to_string())).collect());
         jev::ASK_URL.with(|u| *u.borrow_mut() = Some(format!("http://127.0.0.1:{port}/")));
-        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}});
+        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}});
         let pill = json!({"label": "P", "steps": steps});
         let mut x = exec(pill.clone(), settings, sample);
         x.ctx.vars.insert("prompt".into(), prompt.into());
@@ -7267,7 +7302,7 @@ pub(crate) mod tests {
         steps.push(json!({"type": "notify", "id": "s5", "text": "the AI answers"}));
         let (port, server) = fake_server(replies.into_iter().map(|(status, body)| (status, body.to_string())).collect());
         jev::ASK_URL.with(|u| *u.borrow_mut() = Some(format!("http://127.0.0.1:{port}/")));
-        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}});
+        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}});
         let pill = json!({"label": "Ask", "input": "prompt", "steps": steps});
         let mut x = exec(pill.clone(), settings, sample);
         x.ctx.vars.insert("prompt".into(), prompt.into());
@@ -7371,7 +7406,7 @@ pub(crate) mod tests {
         let pill = crate::store::prepare(saved, &json!({}))["rings"][0]["pills"][0].clone();
         assert_eq!((&pill["steps"][1]["type"], &pill["steps"][1]["noSteps"][0]["type"]), (&json!("if"), &json!("stop")));
         let settings = json!({"models": [{"id": "m", "provider": "anthropic", "model": "claude", "name": "Claude"}],
-            "providers": {"typesafe": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}}});
+            "providers": {"typesafe": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}}});
         let run = |replies: Vec<(u16, Value)>, prompt: &str, cont: bool| {
             let (port, server) = fake_server(replies.into_iter().map(|(status, body)| (status, body.to_string())).collect());
             jev::ASK_URL.with(|u| *u.borrow_mut() = Some(format!("http://127.0.0.1:{port}/")));
@@ -8008,6 +8043,7 @@ pub(crate) mod tests {
     }
 
     // Find files: Try it searches for real; with file search off it says so, with nothing to look for too
+    #[cfg(feature = "full")]
     #[test]
     fn find_files_dry() {
         let pill = json!({"label": "Find", "steps": [{"type": "files", "query": ""}, {"type": "copy"}]});

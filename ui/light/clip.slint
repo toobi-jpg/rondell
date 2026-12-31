@@ -1,0 +1,283 @@
+// The clipboard panel of the light build (src/light/clip_panel.rs): the copies as a list over the native glass. Rust
+// filters, selects and measures; a row's `id` is its copy's, its text a start only
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+import { Base, Icons, Glyph, T, IconBtn, Btn, Field, Scroll, Dialog } from "controls.slint";
+
+export struct ClipRow {
+    id: string,
+    kind: string,       // "text", "code", "link", "image", "files": its glyph and how its text shows
+    text: string,
+    pinned: bool,
+    line: bool,         // the first after the pinned ones: a line above it
+    pic: image,         // a picture's thumbnail or a file type's icon, once made
+    has-pic: bool,
+}
+
+// Iconoir paths Icons lacks
+global Art {
+    out property <string> pin: "M 9.5 14.5 L 3 21 M 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.497 13.194 L 21.006 8.521 L 15.157 2.671 L 10.483 8.18 L 6.697 7.788 L 5 9.485 Z";
+    out property <string> text: "M 19 7 L 19 5 L 5 5 L 5 7 M 12 5 L 12 19 M 12 19 L 10 19 M 12 19 L 14 19";
+    out property <string> code: "M 13.5 6 L 10 18.5 M 6.5 8.5 L 3 12 L 6.5 15.5 M 17.5 8.5 L 21 12 L 17.5 15.5";
+    out property <string> link: "M 14 11.998 C 14 9.506 11.683 7 8.857 7 C 8.522 7 7.419 7 7.143 7 C 4.303 7 2 9.238 2 11.998 C 2 14.376 3.71 16.366 6 16.871 C 6.368 16.953 6.75 16.995 7.143 16.995 M 10 11.998 C 10 14.489 12.317 16.995 15.143 16.995 C 15.478 16.995 16.581 16.995 16.857 16.995 C 19.698 16.995 22 14.758 22 11.998 C 22 9.619 20.29 7.629 18 7.124 C 17.632 7.043 17.25 7 16.857 7";
+    out property <string> image: "M 21 3.6 L 21 20.4 C 21 20.731 20.731 21 20.4 21 L 3.6 21 C 3.269 21 3 20.731 3 20.4 L 3 3.6 C 3 3.269 3.269 3 3.6 3 L 20.4 3 C 20.731 3 21 3.269 21 3.6 Z M 3 16 L 10 13 L 21 18 M 16 10 C 14.895 10 14 9.105 14 8 C 14 6.895 14.895 6 16 6 C 17.105 6 18 6.895 18 8 C 18 9.105 17.105 10 16 10 Z";
+    out property <string> files: "M 7 18 L 14 18 M 7 14 L 8 14 M 7 10 L 10 10 M 7 2 L 16.5 2 L 21 6.5 L 21 19 M 3 20.5 L 3 6.5 C 3 5.672 3.672 5 4.5 5 L 14.252 5 C 14.411 5 14.563 5.063 14.676 5.176 L 17.824 8.324 C 17.937 8.437 18 8.589 18 8.749 L 18 20.5 C 18 21.328 17.328 22 16.5 22 L 4.5 22 C 3.672 22 3 21.328 3 20.5 Z M 14 5 L 14 8.4 C 14 8.731 14.269 9 14.6 9 L 18 9";
+}
+
+component CopyRow inherits Rectangle {
+    in property <ClipRow> copy;
+    in property <bool> sel;
+    callback paste;
+    callback pin;
+    callback delete;
+    property <bool> hot: touch.has-hover || sel;
+    border-radius: 12px;
+    background: sel ? Ink.sel : touch.has-hover ? Ink.hover : transparent;
+    border-width: sel ? 1px : 0px;
+    border-color: Ink.line;
+    accessible-role: list-item;
+    accessible-label: root.copy.text;
+    touch := TouchArea {
+        clicked => { root.paste(); }
+        Rectangle {
+            x: 8px;
+            y: (parent.height - self.height) / 2;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: root.copy.has-pic ? transparent : Ink.s2;
+            if root.copy.has-pic: Image {
+                width: 40px;
+                height: 40px;
+                source: root.copy.pic;
+                image-fit: contain;
+            }
+            if !root.copy.has-pic: Glyph {
+                x: 12px;
+                y: 12px;
+                size: 16px;
+                icon: root.copy.kind == "code" ? Art.code : root.copy.kind == "link" ? Art.link : root.copy.kind == "image" ? Art.image
+                    : root.copy.kind == "files" ? Art.files : Art.text;
+            }
+        }
+        T {
+            property <bool> one: root.copy.kind == "link" || root.copy.kind == "image";
+            x: 60px;
+            width: parent.width - self.x - (root.hot ? 76px : root.copy.pinned ? 36px : 12px);
+            height: parent.height;
+            max-lines: 2;
+            text: root.copy.text;
+            size: root.copy.kind == "code" ? 12.5px : root.copy.kind == "image" ? 12px : 13.5px;
+            font-family: root.copy.kind == "code" ? "Cascadia Mono" : Type.family;
+            color: root.copy.kind == "image" ? Ink.t3 : Ink.t1;
+            wrap: self.one ? no-wrap : word-wrap;
+            overflow: elide;
+        }
+        if !root.hot && root.copy.pinned: Glyph {
+            x: parent.width - 28px;
+            y: (parent.height - self.height) / 2;
+            size: 14px;
+            icon: Art.pin;
+            ink: Ink.t3;
+        }
+        if root.hot: HorizontalLayout {
+            x: parent.width - 66px;
+            y: (parent.height - 28px) / 2;
+            width: 58px;
+            height: 28px;
+            spacing: 2px;
+            IconBtn {
+                size: 28px;
+                icon: Art.pin;
+                label: "Pin";
+                on: root.copy.pinned;
+                clicked => { root.pin(); }
+            }
+            IconBtn {
+                size: 28px;
+                icon: Icons.trash;
+                label: "Delete";
+                clicked => { root.delete(); }
+            }
+        }
+    }
+}
+
+export component ClipWindow inherits Window {
+    in property <[ClipRow]> rows;
+    in property <int> selected: -1;      // an index into rows
+    in property <bool> split;            // a row has the line above it
+    in property <string> empty;          // what stands in place of no rows
+    in property <bool> can-clear;
+    in property <bool> shown: true;      // false: fading out, or not in yet
+    in-out property <string> query <=> search.text;
+    in-out property <bool> asking;       // Clear all's question
+    property <length> top: 60px;
+    property <length> foot: 40px;
+    property <length> tall: max(56px, 36px * Type.k + 16px);
+    // The height for all of it: Rust grows the panel to it, up to its most (then the rows scroll)
+    out property <length> wanted: top + content + foot;
+    property <length> content: rows.length == 0 ? 66px : 14px + rows.length * (tall + 2px) + (split ? 15px : 0px);
+    callback edited(string);
+    callback paste(string);
+    callback pin(string);
+    callback delete(string);
+    callback clear;
+    callback dismiss;
+    callback drag(string);               // "start", "step", "end"
+    // A key: "up", "down", "home", "end", "paste", "pin", "delete", "escape"; keyed: any
+    callback command(string);
+    callback keyed;
+    // Nothing is selected and nothing comes after the caret (byte offsets)
+    pure callback caret-last(string, int, int) -> bool;
+
+    title: "RustyRing clipboard";
+    no-frame: true;
+    always-on-top: true;
+
+    public function focus-search() { search.focus-now(); }
+    // The selected row scrolled into the list
+    public function reveal(i: int, after-line: bool) {
+        root.reveal-at(i <= 0 ? 0px : 8px + i * (root.tall + 2px) + (after-line ? 15px : 0px));
+    }
+    function reveal-at(y: length) {
+        if (y + list.offset < 8px) {
+            list.offset = 8px - y;
+        } else if (y + root.tall + 8px + list.offset > list.height) {
+            list.offset = list.height - y - root.tall - 8px;
+        }
+        root.keep-in();
+    }
+    // Never scrolled past the last row
+    function keep-in() {
+        list.offset = min(0px, max(list.offset, list.height - root.content));
+    }
+
+    background: Base.window;
+    default-font-family: Type.family;
+    forward-focus: search;
+    changed asking => {
+        root.keyed();                    // Esc is the question's, not the hook's
+        if (!root.asking) { search.focus-now(); }
+    }
+
+    keys := FocusScope {
+        opacity: root.shown ? 1 : 0;
+        animate opacity { duration: 160ms; easing: ease-out; }
+        capture-key-pressed(e) => {
+            root.keyed();
+            if (root.asking) {
+                return reject;
+            }
+            if (e.text == Key.Escape) {
+                root.command("escape");
+            } else if (e.text == Key.UpArrow) {
+                root.command("up");
+            } else if (e.text == Key.DownArrow) {
+                root.command("down");
+            } else if (e.text == Key.Home && !e.modifiers.shift) {
+                root.command("home");
+            } else if (e.text == Key.End && !e.modifiers.shift) {
+                root.command("end");
+            } else if (e.text == Key.Return && search.has-focus) {
+                root.command("paste");
+            } else if (e.modifiers.control && !e.modifiers.alt && (e.text == "p" || e.text == "P")) {
+                if (!e.repeat) { root.command("pin"); }
+            } else if (e.text == Key.Delete && !e.repeat && (!search.has-focus || root.caret-last(search.text, search.caret, search.anchor))) {
+                root.command("delete");
+            } else {
+                return reject;
+            }
+            accept
+        }
+
+        search := Field {
+            x: 16px;
+            y: 16px;
+            width: parent.width - self.x - 14px - 28px - 8px;
+            height: 36px;
+            icon: Icons.search;
+            placeholder: "Search";
+            edited(t) => { root.edited(t); }
+        }
+        IconBtn {
+            x: parent.width - 14px - self.width;
+            y: 20px;
+            size: 28px;
+            icon: Icons.close;
+            label: "Close";
+            clicked => { root.dismiss(); }
+        }
+        TouchArea {
+            height: 12px;
+            y: 0px;
+            mouse-cursor: move;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    root.drag("start");
+                } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                    root.drag("end");
+                }
+            }
+            moved => { root.drag("step"); }
+        }
+
+        list := Scroll {
+            y: root.top;
+            height: parent.height - root.top - root.foot;
+            pad: 8px;
+            gap: 2px;
+            changed height => { root.keep-in(); }
+            for r[i] in root.rows: VerticalLayout {
+                if r.line: Rectangle {
+                    height: 15px;
+                    Rectangle {
+                        x: 12px;
+                        y: 6px;
+                        width: parent.width - 24px;
+                        height: 1px;
+                        background: Base.hair;
+                    }
+                }
+                CopyRow {
+                    height: root.tall;
+                    copy: r;
+                    sel: i == root.selected;
+                    paste => { root.paste(r.id); }
+                    pin => { root.pin(r.id); }
+                    delete => { root.delete(r.id); }
+                }
+            }
+            if root.rows.length == 0: T {
+                height: 50px;
+                text: root.empty;
+                color: Ink.t3;
+                horizontal-alignment: center;
+            }
+        }
+
+        Btn {
+            x: 14px;
+            y: parent.height - self.height - 12px;
+            width: self.preferred-width;
+            small: true;
+            quiet: true;
+            icon: Icons.trash;
+            text: "Clear all";
+            enabled: root.can-clear;
+            clicked => { root.asking = true; }
+        }
+
+        if root.asking: Dialog {
+            border-radius: 28px;         // the glass's corners
+            box-width: 320px;
+            title: "Clear all copies?";
+            yes: "Clear";
+            danger: true;
+            answer(yes) => {
+                root.asking = false;
+                if (yes) { root.clear(); }
+            }
+        }
+    }
+}

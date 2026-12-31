@@ -1,0 +1,26 @@
+// A fresh install's first window: what to press, the AI's key, and done
+import { Btn, Scroll, T } from "../controls.slint";
+import { PrefCards } from "prefs.slint";
+
+export component StartPage inherits Rectangle {
+    in property <string> title;
+    callback done;
+    Scroll {
+        pad: 0px;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: min(560px, root.width - 48px);
+                padding-top: 56px;
+                padding-bottom: 24px;
+                spacing: 22px;
+                T { text: root.title; size: 20px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+                PrefCards { }
+                HorizontalLayout {
+                    alignment: center;
+                    Btn { text: "Done"; primary: true; clicked => { root.done(); } }
+                }
+            }
+        }
+    }
+}

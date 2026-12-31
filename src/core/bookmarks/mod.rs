@@ -883,6 +883,7 @@ mod tests {
     }
 
     // Old copies of ours go; anything else in the folder stays, and so do ours younger than the age
+    #[cfg(feature = "full")]
     #[test]
     fn sweeps_old_copies() {
         let temp = fixture("sweep");
