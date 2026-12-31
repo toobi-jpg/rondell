@@ -4,6 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::brand;
+
 // --- The app's folder (paths.rs) ---
 
 // Where Rondell.defaults.json may be, for an exe at `exe`: next to it, or the repository when it runs from
@@ -362,7 +364,7 @@ pub fn round_corners(rgba: &mut [u8], w: u32, h: u32, r: f32) {
 
 // --- Pasted bitmaps (attach.rs) ---
 
-pub const PASTE_PREFIX: &str = "Rondell paste ";
+pub use brand::PASTE_PREFIX;
 
 pub fn is_paste_name(name: &str) -> bool {
     name.strip_prefix(PASTE_PREFIX).and_then(|r| r.strip_suffix(".png")).is_some_and(|ms| !ms.is_empty() && ms.bytes().all(|b| b.is_ascii_digit()))
@@ -4610,35 +4612,37 @@ pub fn p_yes<'a>(top: impl IntoIterator<Item = (&'a str, f64)>) -> Option<f64> {
     (yes + no > 0.0).then(|| yes / (yes + no))
 }
 
+// The languages a user can pick, as settings/base.js LANGUAGES has them
+pub const LANGUAGES: [(&str, &str); 21] = [
+    ("en", "English"),
+    ("cs", "Czech"),
+    ("da", "Danish"),
+    ("nl", "Dutch"),
+    ("et", "Estonian"),
+    ("fi", "Finnish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("is", "Icelandic"),
+    ("it", "Italian"),
+    ("lv", "Latvian"),
+    ("lt", "Lithuanian"),
+    ("nb", "Norwegian Bokmål"),
+    ("nn", "Norwegian Nynorsk"),
+    ("pl", "Polish"),
+    ("pt", "Portuguese"),
+    ("ro", "Romanian"),
+    ("ru", "Russian"),
+    ("es", "Spanish"),
+    ("sv", "Swedish"),
+    ("uk", "Ukrainian"),
+];
+
 // The languages a file search is translated into (files::translations): the user's languages' English names (as
 // settings/base.js LANGUAGES names them), in order, at most `max`; a code without a name is left out, and Nynorsk beside
 // Bokmål (Windows' "no" is both). None: fewer than two, nothing to translate between.
 pub fn translation_languages(codes: &[String], max: usize) -> Option<Vec<&'static str>> {
-    const NAMES: [(&str, &str); 21] = [
-        ("en", "English"),
-        ("cs", "Czech"),
-        ("da", "Danish"),
-        ("nl", "Dutch"),
-        ("et", "Estonian"),
-        ("fi", "Finnish"),
-        ("fr", "French"),
-        ("de", "German"),
-        ("is", "Icelandic"),
-        ("it", "Italian"),
-        ("lv", "Latvian"),
-        ("lt", "Lithuanian"),
-        ("nb", "Norwegian Bokmål"),
-        ("nn", "Norwegian Nynorsk"),
-        ("pl", "Polish"),
-        ("pt", "Portuguese"),
-        ("ro", "Romanian"),
-        ("ru", "Russian"),
-        ("es", "Spanish"),
-        ("sv", "Swedish"),
-        ("uk", "Ukrainian"),
-    ];
     let both = codes.iter().any(|c| c == "nb");
-    let names: Vec<&str> = codes.iter().filter(|c| !(both && *c == "nn")).filter_map(|c| NAMES.iter().find(|n| n.0 == c).map(|n| n.1)).take(max).collect();
+    let names: Vec<&str> = codes.iter().filter(|c| !(both && *c == "nn")).filter_map(|c| LANGUAGES.iter().find(|n| n.0 == c).map(|n| n.1)).take(max).collect();
     (names.len() >= 2).then_some(names)
 }
 
@@ -8297,6 +8301,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn paste_names() {
         assert!(is_paste_name("Rondell paste 1712345678901.png"));
@@ -12556,7 +12561,6 @@ pub fn launch_args(args: &[String]) -> Option<Launch> {
     (!name.trim().is_empty()).then_some(launch)
 }
 
-const LINK_SCHEME: &str = "rondell://";
 const LINK_RING: &str = "ring/";
 
 // rondell://ring/<percent-encoded name> → the name. The scheme and `ring` in any case; a query, a fragment and one trailing
@@ -12564,7 +12568,7 @@ const LINK_RING: &str = "ring/";
 // fire a link, so a link never runs a pill (N109)
 pub fn ring_link_name(url: &str) -> Option<String> {
     let ci = |s: &str, p: &str| s.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| s[p.len()..].to_string());
-    let rest = ci(url.trim(), LINK_SCHEME)?;
+    let rest = ci(url.trim(), brand::LINK_SCHEME)?;
     let rest = ci(&rest, LINK_RING)?;
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let name = percent_decode(rest.strip_suffix('/').unwrap_or(rest))?;
@@ -12573,7 +12577,7 @@ pub fn ring_link_name(url: &str) -> Option<String> {
 
 // A ring's link: every byte but unreserved ASCII (letters, digits, - . _ ~) as %XX, so any name comes back whole
 pub fn ring_link(name: &str) -> String {
-    let mut out = format!("{LINK_SCHEME}{LINK_RING}");
+    let mut out = format!("{}{LINK_RING}", brand::LINK_SCHEME);
     for b in name.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
             out.push(b as char);
@@ -12689,6 +12693,7 @@ mod launch_tests {
         ["Writing", "Writing help", "a/b", "100% sure", "#1 ring", "why? & how", r#"say "hi""#, "Письмо", "翻訳する", r"back\slash\", r#"x\"y\\"#];
 
     // Every name survives its command line (as Windows splits it) and its link
+    #[cfg(feature = "full")]
     #[test]
     fn names_come_back_whole_from_the_line_and_the_link() {
         let exe = r"C:\Users\Ann Lee\AppData\Local\Rondell\current\rondell.exe";
@@ -12699,7 +12704,7 @@ mod launch_tests {
                 assert_eq!(launch_args(&a[1..]), Some(want), "{n}");
             }
             let link = ring_link(n);
-            assert!(link[LINK_SCHEME.len()..].bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~%/".contains(&b)), "{link}");
+            assert!(link[brand::LINK_SCHEME.len()..].bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~%/".contains(&b)), "{link}");
             assert_eq!(ring_link_name(&link).as_deref(), Some(n), "{link}");
             assert_eq!(launch_args(&args(&["--link", &link])), Some(Launch::Link(n.into())));
         }
@@ -12709,6 +12714,7 @@ mod launch_tests {
         assert_eq!(launch_line(r"C:\Rondell\rondell.exe", "--link", "%1"), r#""C:\Rondell\rondell.exe" --link "%1""#);
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn a_link_names_only_a_ring() {
         for (url, want) in [

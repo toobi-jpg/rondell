@@ -1089,6 +1089,7 @@ component PillContent inherits HorizontalLayout {
 export component Overlay inherits Window {
     in property <[Pill]> pills;
     in property <bool> pills-shown;
+    in property <string> app-name; // brand::NAME
     in property <float> ring-speed: 1; // settings rings[].look.ms as a factor (pure::ring_speed)
     in property <bool> reduce-motion; // settings reduceMotion (store::reduced_motion): a dial's fill jumps (N12)
     // A sphere ring's caption (its own pill row, app.rs sphere_caption): the name, measured for its glass
@@ -1345,7 +1346,7 @@ export component Overlay inherits Window {
         }
     }
 
-    title: "Rondell";
+    title: root.app-name;
     no-frame: true;
     always-on-top: true;
     background: transparent;

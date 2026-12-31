@@ -149,6 +149,14 @@ Other constraints:
 - No pill is left out of reach (no slot, not the tap, no shortcut). A new pill on a full ring (builder Apply, Paste, Duplicate, a card click) gets `offerLibrary` (**Save to library** → `libraryAdd(p, note)`, or Cancel); Undo of a delete on a full ring waits in a toast for room; of Move to library, leaves it; **Take out of the ring** shows only while a shortcut or the tap reaches the pill; loading moves a full ring's stray non-folder pill to the library (`normalize`), never a folder pill alone.
 - `iconsOnly` on `ROUND_LAYOUTS` or Sphere shows locked on, the saved value kept: a layout change never writes or clears `rg.iconsOnly`; read roundness through `ringIconsOnly` (pills: `onlyIcon`).
 
+## The light build
+`src/light/rings.rs` and `ui/light/rings.slint` are its Rings page and pill editor in one native page: the ring's picture (`pure::ring_layout`), name, on/off, keys, quick tap, rules, and a pill's name, icon, colour, key and actions (`light/steps.rs`).
+- It edits the saved JSON in place through `settings::save`, so what it doesn't show stays: a ring's look, sound and gesture, a pill's `showIf`, `apps`, `iconColor` and `dial`, an action's unknown fields.
+- A rule with a place of the cursor, a Jev question, an unknown `when` or a word with a comma reads **Custom rule** and can only be removed.
+- A pill dropped on another trades places with it: only their two `slot`s change.
+- One Undo, after a deletion, until the rings or rules change again.
+- Not in it: Edit ring (look, sound, picking), gestures, sharing, the builder, saving to the library, Try it.
+
 ## Related
 - [rings-and-pills](rings-and-pills.md)
 - [pill-editor](pill-editor.md)

@@ -1,6 +1,5 @@
 // The answer panel lives in its own composition layer, on its own monitor, independent of the overlay.
 use std::{
-    collections::HashMap,
     io::Read,
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
@@ -26,7 +25,9 @@ use crate::{
     look,
     panel::{Kind, Panel, Recovery},
     pure::{self, Surface},
-    qsguard, saveas, store, win, PanelHeader,
+    qsguard, saveas, store,
+    streams::Streams,
+    win, PanelHeader,
 };
 
 const MIN_W: f32 = 360.0;
@@ -73,16 +74,6 @@ pub const BODY: Kind = Kind {
     esc_closes: false,
 };
 
-// What a turn pushed for one page's running turn (one nonce), kept so a page that opens or reloads mid-stream can
-// catch up: consecutive text deltas are joined. Dropped two minutes after the turn ended (the page file is final then),
-// or a quarter of an hour after its last push when it never ended (its turn died).
-struct Stream {
-    nonce: Value,
-    ops: Vec<Value>,
-    done: Option<Instant>,
-    last: Instant,
-}
-
 // The panel is open (also while it waits for an answer): kept here on the UI thread for workers and showIf (the If
 // step's and showIf's panel test, the Chat panel step's toggle)
 static OPEN: AtomicBool = AtomicBool::new(false);
@@ -90,9 +81,6 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 pub fn panel_open() -> bool {
     OPEN.load(Ordering::Relaxed)
 }
-
-const STREAM_KEPT: Duration = Duration::from_secs(120);
-const STREAM_IDLE: Duration = Duration::from_secs(900);
 
 struct Waiting {
     started: Instant,
@@ -118,13 +106,13 @@ pub struct AnswerPanel {
     user_h: Option<f32>, // a dragged height, logical px
     content: f32,        // the page's last height, CSS px
     resize_from: Option<R>,
-    streams: HashMap<String, Stream>, // by page name, lowercase
-    ready: Option<String>,            // the page that said "stream-ready" (it gets pushes for its file)
-    click_outside: bool,              // not panel.pinned: once engaged, the foreground leaving closes the panel
-    engaged: bool,                    // clicked in (page, composer, header) since it opened (pure::on_foreground)
-    header_held: bool,                // the header is pressed: a click or a drag
-    voice: Value,                     // the composer's voice input state ({op: "voice", on, …}; voice::Client::state)
-    keep_ready: bool,                 // panel.keepReady: closed, its WebView stays parked for the next open (~90 MB)
+    streams: Streams,
+    ready: Option<String>, // the page that said "stream-ready" (it gets pushes for its file)
+    click_outside: bool,   // not panel.pinned: once engaged, the foreground leaving closes the panel
+    engaged: bool,         // clicked in (page, composer, header) since it opened (pure::on_foreground)
+    header_held: bool,     // the header is pressed: a click or a drag
+    voice: Value,          // the composer's voice input state ({op: "voice", on, …}; voice::Client::state)
+    keep_ready: bool,      // panel.keepReady: closed, its WebView stays parked for the next open (~90 MB)
 }
 
 impl AnswerPanel {
@@ -148,7 +136,7 @@ impl AnswerPanel {
             user_h: None,
             content: 0.0,
             resize_from: None,
-            streams: HashMap::new(),
+            streams: Streams::default(),
             ready: None,
             click_outside: false, // pinned until the first answer says
             engaged: false,
@@ -402,8 +390,7 @@ impl AnswerPanel {
         } else if let Some(name) = text.strip_prefix("stream-ready:") {
             // The page is listening: it gets what its running turn pushed so far, then each push as it comes
             self.ready = qsguard::page_name_ok(name).then(|| name.to_string());
-            if let Some(s) = self.streams.get(&name.to_lowercase()).filter(|s| !s.ops.is_empty()) {
-                let all = Value::Array(s.ops.clone());
+            if let Some(all) = self.streams.pushed(name) {
                 self.body.script(&format!("window.qsStream && window.qsStream({all})"));
             }
             // Whether its composer may listen (never kept or replayed: the state as it is now)
@@ -499,45 +486,7 @@ impl AnswerPanel {
     // A push from an answer turn (core::CoreMsg::Stream): {"cmd": "qs-stream", file, nonce, turn, op, ...}. Kept for its
     // page and passed on when that page is the one shown (template's window.qsStream).
     pub fn stream(&mut self, v: Value) {
-        if v["cmd"] != "qs-stream" {
-            return;
-        }
-        let Some(file) = v["file"].as_str().filter(|f| qsguard::page_name_ok(f)).map(str::to_string) else { return };
-        let now = Instant::now();
-        self.streams.retain(|_, s| match s.done {
-            Some(t) => now.duration_since(t) < STREAM_KEPT,
-            None => now.duration_since(s.last) < STREAM_IDLE,
-        });
-        let op = v["op"].as_str().unwrap_or("");
-        // A follow-up refused because a turn is running (busy) is only for the page: the running turn's ops stay kept
-        let refusal = op == "error" && v["busy"].as_bool() == Some(true);
-        let key = file.to_lowercase();
-        if !(refusal && self.streams.get(&key).is_some_and(|s| s.nonce != v["nonce"])) {
-            let s = self.streams.entry(key).or_insert_with(|| Stream { nonce: v["nonce"].clone(), ops: Vec::new(), done: None, last: now });
-            if s.nonce != v["nonce"] {
-                *s = Stream { nonce: v["nonce"].clone(), ops: Vec::new(), done: None, last: now };
-            }
-            s.last = now;
-            let joined = match s.ops.last_mut() {
-                Some(last) if qsguard::joins(last["op"].as_str().unwrap_or(""), last.get("c").is_some(), op, v.get("t").is_some(), v.get("c").is_some()) => {
-                    let t = last["t"].as_str().unwrap_or("").to_string() + v["t"].as_str().unwrap_or("");
-                    last["t"] = Value::String(t);
-                    true
-                }
-                _ => false,
-            };
-            // A sources push has every source so far: it takes the place of the one kept before. "alive" only says
-            // the turn still runs; a page that opens later needn't hear it.
-            let kept = if op == "sources" { s.ops.iter().position(|o| o["op"] == "sources") } else { None };
-            if let Some(i) = kept {
-                s.ops[i] = v.clone();
-            } else if !joined && op != "alive" {
-                s.ops.push(v.clone());
-            }
-            if op == "done" || op == "error" {
-                s.done = Some(now);
-            }
-        }
+        let Some(file) = self.streams.push(&v) else { return };
         if self.shape.is_some() && self.ready.as_deref().is_some_and(|r| r.eq_ignore_ascii_case(&file)) {
             self.body.script(&format!("window.qsStream && window.qsStream({v})"));
         }
@@ -545,7 +494,7 @@ impl AnswerPanel {
 
     // A turn pushed lately and hasn't said done or error yet
     pub fn turns_running(&self) -> bool {
-        self.streams.values().any(|s| s.done.is_none() && s.last.elapsed() < STREAM_IDLE)
+        self.streams.running()
     }
 
     // nonce: the failed turn's; None: the page's running one

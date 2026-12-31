@@ -364,7 +364,7 @@ pub fn key(settings: &Value) -> (String, String) {
     if truthy(&settings["providers"]["typesafe"]) {
         return super::provider::provider_key(settings, "typesafe");
     }
-    (crate::settings::env_value("TYPESAFE_API_KEY"), "TYPESAFE_API_KEY not set".into())
+    (crate::secrets::env_value("TYPESAFE_API_KEY"), "TYPESAFE_API_KEY not set".into())
 }
 
 // How long to wait before attempt `attempt + 1` (1-based attempt that got `status`), None: don't.
@@ -657,7 +657,7 @@ fn ask_body(ask: &Ask, reference: &str) -> Result<AskBody, String> {
     pictures.extend(ask.assets.iter().map(|(k, p)| (k.as_str(), p)));
     let mut assets = Vec::new();
     for (key, p) in &pictures {
-        let data = crate::settings::b64_encode(&p.bytes).ok_or("Ask AI: a picture couldn't be sent")?;
+        let data = crate::secrets::b64_encode(&p.bytes).ok_or("Ask AI: a picture couldn't be sent")?;
         assets.push((*key, obj(&[("type", js_str("image")), ("format", js_str(p.format.name())), ("data_base64", js_str(&data))])));
     }
     let typed = |kind: &str, instructions: &str| vec![("type", js_str(kind)), ("instructions", js_str(instructions))];
@@ -982,7 +982,7 @@ mod tests {
     fn only_jev_checks() {
         let flow = rule_check(&json!({"when": "jev", "question": "Scam?", "model": "q", "ring": "r"}));
         assert_eq!(flow[0]["model"], "q");
-        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::settings::protect("k").unwrap()}},
+        let settings = json!({"providers": {"typesafe": {"keySource": "paste", "key": crate::secrets::protect("k").unwrap()}},
             "models": [{"id": "q", "provider": "local", "model": "m", "name": "Qwen"}]});
         let (d, _) = run_check(flow, "Click here to claim your prize", "", &settings, Instant::now() + Duration::from_secs(1), None, &mut |_| false);
         assert!(d.end == "continue" && d.answer.is_none(), "neither lane");

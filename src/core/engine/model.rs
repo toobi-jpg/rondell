@@ -256,7 +256,7 @@ pub fn request(
         Err(e) => return Reply::fail(e),
     };
     if let Some(jpeg) = shot {
-        let Some(data) = crate::settings::b64_encode(jpeg) else { return Reply::fail("The screenshot couldn't be sent") };
+        let Some(data) = crate::secrets::b64_encode(jpeg) else { return Reply::fail("The screenshot couldn't be sent") };
         parts.push(file_part(provider, "image", "image/jpeg", "jpg", "Screenshot.jpg", &data));
     }
     if user_msg.trim_matches(WS).is_empty() && parts.is_empty() {

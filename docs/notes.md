@@ -118,6 +118,14 @@ A `show` always sets the mode; All notes switches it on the page (it posts `pane
 - Pane (`noteFields`): What to do (Add to a note · Open · Close), Note (`notePick`: Current, New, the titles, an empty one "Untitled"; an unlisted id shows its `noteTitle` "(it's gone: pick another)", without a title "It's gone: pick another"; until the list is read, its `noteTitle` or "The note you picked"), Add (`inRow`, `noteTakes`), Show (Sticky note · Panel · Don't show). Close shows only What to do. Cards (`noteShort`) never say "note". `editor.js` `NOT_TPL` lists `do`, `note`, `noteTitle`, `show`.
 - Recipes: `note` Sticky note, `note_sum` Summarize into note (Ask AI, then Note `{s1.answer}`), `notes_panel` Open notes panel. Icon `notes` in both `AUTO_ICONS` and `IC.notes`.
 
+### The light build
+`src/light/notes.rs` (`Notes`, the same methods; `Book`) and `ui/light/notes.slint` (`NotesWindow`) stand in for `notes.rs` and the page: a Slint window over the same glass (`light/shell.rs`), made at open and dropped after the fade. Placement, closing, the note step, files and the one writer (`notes_model.rs`) are as above; no voice input.
+- `Book` keeps the file as JSON and edits it in place: a block or field it doesn't know stays, an unknown block is a row without buttons, and its blobs aren't swept (`Book::blobs`). `v` other than 1 is refused (`Read::Kept`).
+- A row per block (`NoteRow`), and an empty text after the last quote or file. What's typed is in the row at once; `pull` puts it into the `Book` before anything else happens to the note, `write` follows 400 ms after the last edit, at close and at Exit.
+- The window's callbacks come as `Msg::NotesPage` (`page_message`: `edited`, `join:<key>`, `remove:<key>`, …), files dropped as `Msg::NotesDrop`. Drops and pastes go to the note's end.
+- Remove joins the texts around a row; a saved picture is asked about first. Backspace at a text's start joins it with the text above, or picks the row above, which Backspace then removes. No Undo across rows.
+- A quote's source opens when it's a site or an http(s) address (`link`). The panel's list has a search, dates and Delete (asked first).
+
 ## Files in notes
 A note holds files, folders and images as non-editable rows (`<div class="att" data-id contenteditable="false">`), each a `{t:"file",id}` block. Rust keeps the files; the page knows a file only by its id and a view (`{id, name, kind, state, meta, copy}`), never a path.
 

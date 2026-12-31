@@ -1,0 +1,893 @@
+// The rings in Settings: a ring with its pills where they sit on screen, when it opens and its keys; a pill with its look
+// and its actions. src/light/rings.rs fills Rings and answers its callbacks: `act` for a button, `typed` for a field,
+// `chose` for a dropdown, each with what it is about first (rings.rs lists the names).
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+import { Base, Icons, Glyph, T, Btn, IconBtn, Switch, SwitchRow, Row, Field, Select, Card, Scroll, Option, Dialog, Warn } from "controls.slint";
+import { Form, FormField } from "form.slint";
+
+// A ring in the window's left column; `sub`: only another ring's pill opens it
+export struct NavRing {
+    id: string,
+    name: string,
+    on: bool,
+    sub: bool,
+}
+
+// What a pill's icon is drawn from: a picture, or a path filled or stroked in `ink` (the text's colour without `own`)
+export struct Art {
+    path: string,
+    filled: bool,
+    own: bool,
+    ink: color,
+    has-img: bool,
+    img: image,
+}
+
+// A pill in the ring's picture: its centre from the ring's and its size, in the ring's own pixels
+export struct RingPill {
+    id: string,
+    label: string,
+    art: Art,
+    only: bool,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+}
+
+// One rule that opens the ring. kind: an index into Rings.whens, -1 for one this form can't show
+export struct RingRule {
+    id: string,
+    kind: int,
+    words-label: string,           // "" for a kind without words
+    words-hint: string,
+    words: string,
+    apps: string,
+    sites: string,
+    has-sites: bool,
+}
+
+export struct Named {
+    id: string,
+    text: string,
+}
+
+export struct Shade {
+    hex: string,
+    color: color,
+}
+
+// A line of the pill's actions: "step", or "lane" (the start of what an action runs when its check says yes or no; id is
+// the action's, lane "yesSteps" or "noSteps")
+export struct StepRow {
+    kind: string,
+    id: string,
+    lane: string,
+    depth: int,
+    icon: string,
+    title: string,
+    summary: string,
+    warn: string,
+    first: bool,
+    last: bool,
+}
+
+// A line of the lists to add from; `line`: a new group starts here
+export struct PickRow {
+    id: string,
+    text: string,
+    icon: string,
+    line: bool,
+}
+
+export struct IconCell {
+    name: string,
+    path: string,
+    filled: bool,
+}
+
+export global Rings {
+    // The left column
+    in property <[NavRing]> list;
+    in-out property <string> current;
+    callback open(string);
+    callback add();
+
+    // The ring
+    in-out property <string> name;
+    in property <bool> on;
+    in property <[RingPill]> pills;
+    in property <length> reach-x: 100px;      // half the picture's size
+    in property <length> reach-y: 100px;
+    in property <bool> full;
+    in property <[RingRule]> rules;
+    in property <[string]> whens;
+    in property <string> opens-from;          // the pills that open it, for a ring without rules
+    in property <[string]> open-apps;
+    in-out property <string> not-in;
+    in property <[Named]> keys;
+    in property <string> keys-warn;
+    in property <[string]> taps;
+    in property <int> tap: -1;
+    in property <[Named]> aside;              // its pills that aren't on the ring
+    in property <bool> can-up;
+    in property <bool> can-down;
+
+    // The open pill, "" for none
+    in-out property <string> pill;
+    in-out property <string> label;
+    in property <Art> art;
+    in property <[Shade]> shades;
+    in property <string> shade;               // the picked one's hex, "" for the automatic one
+    in property <bool> dial;
+    in property <bool> off-ring;              // it has no place on its ring
+    in property <string> key;
+    in property <string> key-warn;
+    in property <string> problems;
+    in property <[StepRow]> steps;
+    in-out property <string> step;            // the open action
+    in property <[FormField]> fields;
+    in property <[string]> data-names;
+
+    // What lies over the page
+    in-out property <string> sheet;           // "pill", "action" or "icon": a list to pick from
+    in-out property <string> search;
+    in property <[PickRow]> rows;
+    in property <[IconCell]> icons;
+    in property <string> ask;                 // a question before something is deleted
+    in property <string> ask-body;
+    in property <bool> recording;
+    in property <string> record-note;
+    in property <string> undo;                // what can be brought back
+
+    callback act(string, string);
+    callback typed(string, string, string);
+    callback done();
+    callback chose(string, string, int);
+    callback turn(bool);
+    callback answer(bool);
+    callback key-down();
+    callback near(length, length) -> string;
+    in-out property <string> over;            // the pill a dragged one would trade places with
+    callback field-text(string, string);
+    callback field-on(string, bool);
+    callback field-pick(string, int);
+    callback field-press(string);
+    callback field-insert(string, int);
+}
+
+component ArtView inherits Rectangle {
+    in property <Art> art;
+    in property <length> size: 18px;
+    width: size;
+    height: size;
+    if art.has-img: Image {
+        width: 100%;
+        height: 100%;
+        source: art.img;
+        image-fit: contain;
+    }
+    if !art.has-img && art.path != "": Path {
+        viewbox-width: 24;
+        viewbox-height: 24;
+        width: root.size;
+        height: root.size;
+        commands: root.art.path;
+        fill: root.art.filled ? (root.art.own ? root.art.ink : Ink.t1) : transparent;
+        stroke: root.art.filled ? transparent : root.art.own ? root.art.ink : Ink.t1;
+        stroke-width: root.art.filled ? 0px : 1.5px * root.size / 24px;
+    }
+}
+
+// A pill of the picture. A click opens it, a drag puts it in another's place; `menu` asks for its menu there
+component Dot inherits Rectangle {
+    in property <RingPill> pill;
+    in property <float> zoom;
+    callback menu(length, length);
+    property <bool> dragging;
+    property <length> dx: dragging ? touch.mouse-x - touch.pressed-x : 0px;
+    property <length> dy: dragging ? touch.mouse-y - touch.pressed-y : 0px;
+    width: pill.w * zoom;
+    height: pill.h * zoom;
+    accessible-role: button;
+    accessible-label: pill.label;
+    face := Rectangle {
+        x: root.dx;
+        y: root.dy;
+        width: root.width;
+        height: root.height;
+        border-radius: self.height / 2;
+        background: Rings.over == root.pill.id ? Ink.sel : touch.has-hover || root.dragging ? Ink.lift : Ink.s3;
+        border-width: 1px;
+        border-color: Rings.over == root.pill.id ? Ink.line-hi : Ink.line;
+        animate background { duration: 140ms; }
+        if root.pill.only: ArtView {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            art: root.pill.art;
+            size: 18px * root.zoom;
+        }
+        if !root.pill.only: HorizontalLayout {
+            padding-left: 12px * root.zoom;
+            padding-right: self.padding-left;
+            spacing: 7px * root.zoom;
+            alignment: center;
+            if root.pill.art.path != "" || root.pill.art.has-img: VerticalLayout {
+                alignment: center;
+                ArtView { art: root.pill.art; size: 16px * root.zoom; }
+            }
+            T {
+                text: root.pill.label;
+                size: 13px * root.zoom;
+                overflow: elide;
+                max-width: root.width - 24px * root.zoom - (root.pill.art.path != "" || root.pill.art.has-img ? 23px * root.zoom : 0px);
+            }
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.dragging ? grabbing : pointer;
+        moved => {
+            if (self.pressed && (root.dragging || abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px)) {
+                root.dragging = true;
+                Rings.over = Rings.near(root.pill.x + root.dx / root.zoom, root.pill.y + root.dy / root.zoom);
+                if (Rings.over == root.pill.id) {
+                    Rings.over = "";
+                }
+            }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                root.menu(self.mouse-x, self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.cancel) {
+                root.dragging = false;
+                Rings.over = "";
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) {
+                if (root.dragging) {
+                    root.dragging = false;
+                    if (Rings.over != "") {
+                        Rings.act("pill-trade", root.pill.id);
+                    }
+                    Rings.over = "";
+                } else if (self.has-hover) {
+                    Rings.act("pill", root.pill.id);
+                }
+            }
+        }
+    }
+}
+
+// The ring as it is on screen, smaller where it doesn't fit
+component Picture inherits Rectangle {
+    callback menu(string, length, length);
+    property <float> zoom: min(1, min((self.width - 32px) / (2 * Rings.reach-x), (self.height - 32px) / (2 * Rings.reach-y)));
+    height: 300px;
+    border-radius: 14px;
+    background: Base.card;
+    clip: true;
+    for p in Rings.pills: Dot {
+        x: root.width / 2 + p.x * root.zoom - self.width / 2;
+        y: root.height / 2 + p.y * root.zoom - self.height / 2;
+        pill: p;
+        zoom: root.zoom;
+        menu(x, y) => { root.menu(p.id, self.x + x, self.y + y); }
+    }
+}
+
+// A shortcut as it reads on the keys, with an x to take it away
+component Key inherits Rectangle {
+    in property <string> text;
+    callback removed;
+    height: 26px;
+    border-radius: 8px;
+    background: Ink.sel;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 2px;
+        spacing: 2px;
+        T { text: root.text; size: 12.5px; }
+        VerticalLayout {
+            alignment: center;
+            IconBtn {
+                icon: Icons.close;
+                label: "Remove";
+                size: 22px;
+                clicked => { root.removed(); }
+            }
+        }
+    }
+}
+
+// Apps by name, and a list of the open ones to add from
+component Apps inherits HorizontalLayout {
+    in property <string> what;
+    in property <string> id;
+    in-out property <string> text <=> field.text;
+    in property <string> hint;
+    spacing: 8px;
+    field := Field {
+        width: 210px;
+        placeholder: root.hint;
+        edited(v) => { Rings.typed(root.what, root.id, v); }
+        done => { Rings.done(); }
+    }
+    Select {
+        width: 76px;
+        list-width: 220px;
+        placeholder: "Add";
+        options: Rings.open-apps;
+        picked(i) => { Rings.chose(root.what, root.id, i); }
+    }
+}
+
+component Rule inherits VerticalLayout {
+    in property <RingRule> rule;
+    in property <int> index;
+    in property <bool> alone;
+    Row {
+        first: root.index == 0;
+        title: root.index == 0 ? "When" : "Or";
+        if root.rule.kind < 0: T { text: "Custom rule"; color: Ink.t2; }
+        if root.rule.kind >= 0: Select {
+            width: 230px;
+            options: Rings.whens;
+            current: root.rule.kind;
+            picked(i) => { Rings.chose("rule-when", root.rule.id, i); }
+        }
+        if !root.alone: IconBtn {
+            icon: Icons.close;
+            label: "Remove";
+            clicked => { Rings.act("rule-remove", root.rule.id); }
+        }
+    }
+    if root.rule.kind >= 0 && root.rule.words-label != "": Row {
+        title: root.rule.words-label;
+        Field {
+            width: 294px;
+            text: root.rule.words;
+            placeholder: root.rule.words-hint;
+            edited(v) => { Rings.typed("rule-words", root.rule.id, v); }
+            done => { Rings.done(); }
+        }
+    }
+    if root.rule.kind >= 0: Row {
+        title: "App";
+        Apps {
+            what: "rule-apps";
+            id: root.rule.id;
+            text: root.rule.apps;
+            hint: "Any app";
+        }
+    }
+    if root.rule.kind >= 0 && root.rule.has-sites: Row {
+        title: "Site";
+        Field {
+            width: 294px;
+            text: root.rule.sites;
+            placeholder: "Any site";
+            edited(v) => { Rings.typed("rule-sites", root.rule.id, v); }
+            done => { Rings.done(); }
+        }
+    }
+}
+
+component RingView inherits Scroll {
+    callback menu(string, length, length);
+    pad: 24px;
+    gap: 14px;
+    T { text: Rings.name == "" ? "Untitled ring" : Rings.name; size: 20px; font-weight: 600; overflow: elide; }
+    pic := Picture {
+        menu(id, x, y) => { root.menu(id, pic.x + x, pic.y + y + root.offset); }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Btn {
+            text: "Add pill";
+            icon: Icons.plus;
+            enabled: !Rings.full;
+            clicked => { Rings.act("sheet-pill", ""); }
+        }
+    }
+    Card {
+        Row {
+            first: true;
+            title: "Name";
+            Field {
+                width: 294px;
+                text <=> Rings.name;
+                edited(v) => { Rings.typed("ring-name", "", v); }
+                done => { Rings.done(); }
+            }
+        }
+        SwitchRow {
+            title: "On";
+            on: Rings.on;
+            toggled(v) => { Rings.turn(v); }
+        }
+        Row {
+            title: "Keys";
+            warn: Rings.keys-warn;
+            for k in Rings.keys: Key {
+                text: k.text;
+                removed => { Rings.act("ring-key-remove", k.id); }
+            }
+            Btn { text: "Add key"; small: true; clicked => { Rings.act("ring-key", ""); } }
+        }
+        Row {
+            title: "Quick tap";
+            Select {
+                width: 230px;
+                options: Rings.taps;
+                current: Rings.tap;
+                picked(i) => { Rings.chose("tap", "", i); }
+            }
+        }
+        if Rings.aside.length > 0: Row {
+            title: "Not on the ring";
+            for p in Rings.aside: Btn {
+                text: p.text;
+                small: true;
+                clicked => { Rings.act("pill", p.id); }
+            }
+        }
+    }
+    Card {
+        title: "Opens when";
+        for r[i] in Rings.rules: Rule {
+            rule: r;
+            index: i;
+            alone: Rings.rules.length == 1;
+        }
+        if Rings.rules.length == 0 && Rings.opens-from != "": Row {
+            first: true;
+            title: "From";
+            T { text: Rings.opens-from; color: Ink.t2; }
+        }
+        Row {
+            first: Rings.rules.length == 0 && Rings.opens-from == "";
+            title: "Not in";
+            Apps {
+                what: "not-in";
+                text <=> Rings.not-in;
+                hint: "No app";
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Btn { text: "Add rule"; icon: Icons.plus; clicked => { Rings.act("rule-add", ""); } }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        padding-top: 8px;
+        if Rings.can-up: Btn { text: "Move up"; icon: Icons.up; clicked => { Rings.act("ring-up", ""); } }
+        if Rings.can-down: Btn { text: "Move down"; icon: Icons.down; clicked => { Rings.act("ring-down", ""); } }
+        Btn { text: "Duplicate"; clicked => { Rings.act("ring-copy", ""); } }
+        Btn { text: "Delete ring"; danger: true; clicked => { Rings.act("ring-delete", ""); } }
+    }
+}
+
+// An action's card; open, its settings lie under its name
+component Step inherits HorizontalLayout {
+    in property <StepRow> step;
+    property <bool> open: Rings.step == step.id;
+    padding-left: root.step.depth * 24px;
+    Rectangle {
+        border-radius: 12px;
+        background: head.has-hover && !root.open ? Ink.hover : Base.card;
+        animate background { duration: 140ms; }
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                height: 44px;
+                head := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Rings.act("step", root.step.id); }
+                }
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 8px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Glyph { icon: root.step.icon; }
+                    }
+                    T { text: root.step.title; font-weight: 600; horizontal-stretch: 0; }
+                    VerticalLayout {
+                        alignment: center;
+                        // (an open card's triangle is at the setting itself)
+                        width: root.step.warn == "" || root.open ? 0px : 18px;
+                        mark := Warn {
+                            visible: root.step.warn != "" && !root.open;
+                            text: root.step.warn;
+                        }
+                    }
+                    T {
+                        // (the triangle's words show there)
+                        text: root.open || mark.hovered ? "" : root.step.summary;
+                        color: Ink.t2;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                    }
+                    if root.open: VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 2px;
+                            IconBtn { icon: Icons.up; label: "Move up"; enabled: !root.step.first; clicked => { Rings.act("step-up", root.step.id); } }
+                            IconBtn { icon: Icons.down; label: "Move down"; enabled: !root.step.last; clicked => { Rings.act("step-down", root.step.id); } }
+                            IconBtn { icon: Icons.copy; label: "Duplicate"; clicked => { Rings.act("step-copy", root.step.id); } }
+                            IconBtn { icon: Icons.trash; label: "Delete"; danger: true; clicked => { Rings.act("step-delete", root.step.id); } }
+                        }
+                    }
+                }
+            }
+            if root.open: VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-bottom: 12px;
+                Form {
+                    fields: Rings.fields;
+                    data-names: Rings.data-names;
+                    changed(id, v) => { Rings.field-text(id, v); }
+                    toggled(id, v) => { Rings.field-on(id, v); }
+                    picked(id, i) => { Rings.field-pick(id, i); }
+                    pressed(id) => { Rings.field-press(id); }
+                    insert(id, i) => { Rings.field-insert(id, i); }
+                }
+            }
+        }
+    }
+}
+
+component PillView inherits Scroll {
+    pad: 24px;
+    gap: 14px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            IconBtn { icon: Icons.left; label: "Back"; clicked => { Rings.act("back", ""); } }
+        }
+        T { text: Rings.label == "" ? "Pill" : Rings.label; size: 20px; font-weight: 600; }
+    }
+    Card {
+        Row {
+            first: true;
+            title: "Name";
+            Field {
+                width: 294px;
+                text <=> Rings.label;
+                edited(v) => { Rings.typed("pill-name", "", v); }
+                done => { Rings.done(); }
+            }
+        }
+        Row {
+            title: "Icon";
+            Rectangle {
+                width: 44px;
+                height: 30px;
+                border-radius: 8px;
+                background: pick.has-hover ? Ink.lift : Ink.s3;
+                accessible-role: button;
+                accessible-label: "Icon";
+                ArtView {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    art: Rings.art;
+                }
+                if Rings.art.path == "" && !Rings.art.has-img: Glyph {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.plus;
+                }
+                pick := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Rings.act("sheet-icon", ""); }
+                }
+            }
+        }
+        Row {
+            title: "Colour";
+            Btn {
+                text: "Automatic";
+                small: true;
+                quiet: Rings.shade != "";
+                clicked => { Rings.act("shade", ""); }
+            }
+            for s in Rings.shades: Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                border-width: Rings.shade == s.hex ? 1.5px : 0px;
+                border-color: Ink.line-hi;
+                accessible-role: button;
+                accessible-label: s.hex;
+                Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 9px;
+                    background: s.color;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Rings.act("shade", s.hex); }
+                }
+            }
+        }
+        if !Rings.dial: Row {
+            title: "Key";
+            warn: Rings.key-warn;
+            if Rings.key != "": Key {
+                text: Rings.key;
+                removed => { Rings.act("pill-key-remove", ""); }
+            }
+            if Rings.key == "": Btn { text: "Add key"; small: true; clicked => { Rings.act("pill-key", ""); } }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        padding-top: 4px;
+        T { text: "Actions"; size: 13.5px; font-weight: 600; }
+        if Rings.problems != "": VerticalLayout {
+            alignment: center;
+            Warn { text: Rings.problems; }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        for s in Rings.steps: VerticalLayout {
+            if s.kind == "step": Step { step: s; }
+            if s.kind == "lane": HorizontalLayout {
+                padding-left: s.depth * 24px;
+                alignment: start;
+                spacing: 4px;
+                T { text: s.title; color: Ink.t2; }
+                IconBtn {
+                    icon: Icons.plus;
+                    label: "Add action";
+                    clicked => { Rings.act("sheet-" + s.lane, s.id); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Btn { text: "Add action"; icon: Icons.plus; clicked => { Rings.act("sheet-action", ""); } }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        padding-top: 8px;
+        if Rings.off-ring: Btn { text: "Put on the ring"; enabled: !Rings.full; clicked => { Rings.act("pill-place", ""); } }
+        Btn { text: "Duplicate"; enabled: !Rings.full; clicked => { Rings.act("pill-copy", ""); } }
+        Btn { text: "Delete pill"; danger: true; clicked => { Rings.act("pill-delete", ""); } }
+    }
+}
+
+// The list to add from or the icons, with a search field over it
+component Sheet inherits Rectangle {
+    background: #000000a0;
+    TouchArea { clicked => { Rings.act("sheet-close", ""); } }
+    Rectangle {
+        width: min(Rings.sheet == "icon" ? 508px : 380px, parent.width - 40px);
+        height: min(520px, parent.height - 40px);
+        border-radius: 16px;
+        background: Ink.pop;
+        border-width: 1px;
+        border-color: Ink.line;
+        clip: true;
+        TouchArea { }
+        VerticalLayout {
+            padding-top: 14px;
+            spacing: 8px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 10px;
+                spacing: 8px;
+                search := Field {
+                    placeholder: "Search";
+                    text <=> Rings.search;
+                    edited(v) => { Rings.typed("search", "", v); }
+                    init => { self.focus-now(); }
+                    key(e) => {
+                        if (e.text == Key.Escape) {
+                            Rings.act("sheet-close", "");
+                            return accept;
+                        }
+                        // Enter takes the first one found
+                        if (e.text == Key.Return && !e.repeat && Rings.search != "") {
+                            if (Rings.sheet == "icon" && Rings.icons.length > 0) {
+                                Rings.act("icon", Rings.icons[0].name);
+                            } else if (Rings.sheet != "icon" && Rings.rows.length > 0) {
+                                Rings.act("picked", Rings.rows[0].id);
+                            }
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                IconBtn { icon: Icons.close; label: "Close"; clicked => { Rings.act("sheet-close", ""); } }
+            }
+            if Rings.sheet == "icon": HorizontalLayout {
+                padding-left: 14px;
+                spacing: 8px;
+                alignment: start;
+                Btn { text: "Automatic"; small: true; clicked => { Rings.act("icon", "auto"); } }
+                Btn { text: "No icon"; small: true; clicked => { Rings.act("icon", ""); } }
+            }
+            if Rings.sheet != "icon": Scroll {
+                vertical-stretch: 1;
+                pad: 8px;
+                gap: 0px;
+                for r in Rings.rows: VerticalLayout {
+                    if r.line: Rectangle {
+                        height: 9px;
+                        Rectangle { height: 1px; background: Base.hair; }
+                    }
+                    Option {
+                        text: r.text;
+                        icon: r.icon;
+                        clicked => { Rings.act("picked", r.id); }
+                    }
+                }
+            }
+            if Rings.sheet == "icon": Scroll {
+                vertical-stretch: 1;
+                pad: 12px;
+                Rectangle {
+                    property <int> across: max(1, floor(self.width / 48px));
+                    height: ceil(Rings.icons.length / self.across) * 48px;
+                    for c[i] in Rings.icons: Rectangle {
+                        x: mod(i, parent.across) * 48px;
+                        y: floor(i / parent.across) * 48px;
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 10px;
+                        background: cell.has-hover ? Ink.lift : transparent;
+                        accessible-role: button;
+                        accessible-label: c.name;
+                        ArtView {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            size: 22px;
+                            art: { path: c.path, filled: c.filled };
+                        }
+                        cell := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Rings.act("icon", c.name); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component RingsPage inherits Rectangle {
+    property <string> menu;            // the pill whose menu is open
+    property <length> menu-x;
+    property <length> menu-y;
+    if Rings.current == "": VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Btn { text: "New ring"; icon: Icons.plus; clicked => { Rings.add(); } }
+        }
+    }
+    if Rings.current != "" && Rings.pill == "": RingView {
+        width: 100%;
+        height: 100%;
+        menu(id, x, y) => {
+            root.menu-x = x;
+            root.menu-y = y;
+            root.menu = id;
+        }
+    }
+    if Rings.current != "" && Rings.pill != "": PillView {
+        width: 100%;
+        height: 100%;
+    }
+
+    if Rings.undo != "": Rectangle {
+        y: parent.height - self.height - 16px;
+        width: back.preferred-width;
+        height: 42px;
+        border-radius: 21px;
+        background: Ink.pop;
+        border-width: 1px;
+        border-color: Ink.line;
+        back := HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 8px;
+            spacing: 14px;
+            T { text: Rings.undo; overflow: elide; }
+            VerticalLayout {
+                alignment: center;
+                Btn { text: "Undo"; small: true; clicked => { Rings.act("undo", ""); } }
+            }
+        }
+    }
+
+    if root.menu != "": Rectangle {
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    root.menu = "";
+                }
+            }
+        }
+        Rectangle {
+            x: min(root.menu-x, parent.width - self.width - 8px);
+            y: min(root.menu-y, parent.height - self.height - 8px);
+            width: 170px;
+            height: 5 * 32px + 10px;
+            border-radius: 10px;
+            background: Ink.pop;
+            border-width: 1px;
+            border-color: Ink.line;
+            VerticalLayout {
+                padding: 5px;
+                for m in [
+                    { id: "pill-edit", text: "Edit" },
+                    { id: "pill-left", text: "Move left" },
+                    { id: "pill-right", text: "Move right" },
+                    { id: "pill-copy", text: "Duplicate" },
+                    { id: "pill-delete", text: "Delete" },
+                ]: Option {
+                    text: m.text;
+                    danger: m.id == "pill-delete";
+                    clicked => {
+                        Rings.act(m.id, root.menu);
+                        root.menu = "";
+                    }
+                }
+            }
+        }
+    }
+
+    if Rings.sheet != "": Sheet {
+        width: 100%;
+        height: 100%;
+    }
+    if Rings.ask != "": Dialog {
+        width: 100%;
+        height: 100%;
+        title: Rings.ask;
+        body: Rings.ask-body;
+        yes: "Delete";
+        danger: true;
+        answer(y) => { Rings.answer(y); }
+    }
+    if Rings.recording: Dialog {
+        width: 100%;
+        height: 100%;
+        title: "Press the keys";
+        body: Rings.record-note;
+        no: "";
+        yes: "Cancel";
+        answer => { Rings.act("record-end", ""); }
+        keys := FocusScope {
+            height: 1px;
+            key-pressed(e) => {
+                Rings.key-down();
+                accept
+            }
+        }
+        // (after the dialog took the keyboard for its Escape)
+        Timer {
+            interval: 40ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                keys.focus();
+            }
+        }
+    }
+}

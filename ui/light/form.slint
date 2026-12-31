@@ -1,0 +1,242 @@
+// The form of an action's fields: a list of FormField drawn with the shared controls. src/light/steps.rs makes the list and
+// takes the changes; it puts the fields under "More options" (more) last.
+import { Ink } from "../tokens.slint";
+import { Area, Base, Btn, Field, Icons, Option, Row, Scroll, Seg, Select, SwitchRow, T } from "controls.slint";
+
+export struct FormField {
+    id: string,            // the step's field ("instruction"), or an id only steps.rs knows
+    kind: string,          // text, area, secret, number, switch, choice, seg, keys, file, button, list (lines to read)
+    label: string,
+    value: string,         // text kinds: the text; keys: the shortcut as shown
+    on: bool,              // switch
+    options: [string],     // choice, seg, list
+    current: int,          // choice, seg: an index, -1 for none
+    placeholder: string,
+    warn: string,          // the row's triangle
+    data: bool,            // takes values of earlier actions: it has an Insert button
+    more: bool,            // lies under More options
+}
+
+// A small button that opens a list to pick from
+component Insert inherits Btn {
+    in property <[string]> names;
+    callback picked(int);
+    text: "Insert";
+    small: true;
+    quiet: true;
+    clicked => { list.show(); }
+    list := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 240px;
+        height: min(292px, root.names.length * 32px + 10px);
+        close-policy: close-on-click;
+        Rectangle {
+            border-radius: 10px;
+            background: Ink.pop;
+            border-width: 1px;
+            border-color: Ink.line;
+            clip: true;
+            Scroll {
+                pad: 5px;
+                gap: 0px;
+                for n[i] in root.names: Option {
+                    text: n;
+                    clicked => { root.picked(i); }
+                }
+            }
+        }
+    }
+}
+
+component Item inherits VerticalLayout {
+    in property <FormField> f;
+    in property <[string]> names;
+    in property <bool> first;
+    in property <length> wide;
+    callback changed-to(string);
+    callback toggled(bool);
+    callback picked(int);
+    callback pressed;
+    callback insert(int);
+    alignment: start;
+
+    if root.f.kind == "text" || root.f.kind == "secret" || root.f.kind == "number" || root.f.kind == "file": Row {
+        title: root.f.label;
+        warn: root.f.warn;
+        first: root.first;
+        if root.f.data && root.names.length > 0: VerticalLayout {
+            alignment: center;
+            Insert {
+                names: root.names;
+                picked(i) => { root.insert(i); }
+            }
+        }
+        Field {
+            width: root.f.kind == "number" ? 110px : root.wide;
+            text: root.f.value;
+            placeholder: root.f.placeholder;
+            secret: root.f.kind == "secret";
+            number: root.f.kind == "number";
+            edited(t) => { root.changed-to(t); }
+        }
+        if root.f.kind == "file": Btn {
+            text: "Browse";
+            clicked => { root.pressed(); }
+        }
+    }
+    if root.f.kind == "area": VerticalLayout {
+        padding-bottom: 10px;
+        Row {
+            title: root.f.label;
+            warn: root.f.warn;
+            first: root.first;
+            if root.f.data && root.names.length > 0: Insert {
+                names: root.names;
+                picked(i) => { root.insert(i); }
+            }
+        }
+        area := Area {
+            height: max(64px, min(220px, self.content));
+            text: root.f.value;
+            placeholder: root.f.placeholder;
+            edited(t) => { root.changed-to(t); }
+        }
+    }
+    if root.f.kind == "switch": SwitchRow {
+        title: root.f.label;
+        warn: root.f.warn;
+        first: root.first;
+        on: root.f.on;
+        toggled(v) => { root.toggled(v); }
+    }
+    if root.f.kind == "choice": Row {
+        title: root.f.label;
+        warn: root.f.warn;
+        first: root.first;
+        Select {
+            width: min(root.wide, 220px);
+            options: root.f.options;
+            current: root.f.current;
+            placeholder: root.f.placeholder == "" ? "Choose…" : root.f.placeholder;
+            picked(i) => { root.picked(i); }
+        }
+    }
+    if root.f.kind == "seg": Row {
+        title: root.f.label;
+        warn: root.f.warn;
+        first: root.first;
+        Seg {
+            options: root.f.options;
+            current: root.f.current;
+            picked(i) => { root.picked(i); }
+        }
+    }
+    if root.f.kind == "keys": Row {
+        title: root.f.label;
+        warn: root.f.warn;
+        first: root.first;
+        if root.f.value != "": Rectangle {
+            border-radius: 8px;
+            background: Ink.s3;
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                T { text: root.f.value; }
+            }
+        }
+        Btn {
+            text: "Record";
+            clicked => { root.pressed(); }
+        }
+    }
+    if root.f.kind == "button": VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: root.f.label;
+                small: true;
+                clicked => { root.pressed(); }
+            }
+        }
+    }
+    if root.f.kind == "list": VerticalLayout {
+        padding-bottom: 10px;
+        Row {
+            title: root.f.label;
+            warn: root.f.warn;
+            first: root.first;
+        }
+        Rectangle {
+            border-radius: 8px;
+            background: Ink.s1;
+            height: min(220px, root.f.options.length * 24px + 12px);
+            Scroll {
+                pad: 6px;
+                gap: 0px;
+                for o in root.f.options: T {
+                    height: 24px;
+                    text: o;
+                    color: Ink.t2;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+export component Form inherits VerticalLayout {
+    in property <[FormField]> fields;
+    in property <[string]> data-names;
+    in property <length> field-width: 240px;   // of a text field beside its label
+    // More options lies open
+    in-out property <bool> open;
+    callback changed(string, string);
+    callback toggled(string, bool);
+    callback picked(string, int);
+    callback pressed(string);
+    callback insert(string, int);
+    alignment: start;
+
+    for f[i] in root.fields: VerticalLayout {
+        if !f.more: Item {
+            f: f;
+            names: root.data-names;
+            first: i == 0;
+            wide: root.field-width;
+            changed-to(t) => { root.changed(f.id, t); }
+            toggled(v) => { root.toggled(f.id, v); }
+            picked(n) => { root.picked(f.id, n); }
+            pressed => { root.pressed(f.id); }
+            insert(n) => { root.insert(f.id, n); }
+        }
+    }
+    if root.fields.length > 0 && root.fields[root.fields.length - 1].more: VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        HorizontalLayout {
+            alignment: start;
+            Btn {
+                text: "More options";
+                icon: root.open ? Icons.up : Icons.down;
+                small: true;
+                quiet: true;
+                clicked => { root.open = !root.open; }
+            }
+        }
+    }
+    for f in root.fields: VerticalLayout {
+        if f.more && root.open: Item {
+            f: f;
+            names: root.data-names;
+            wide: root.field-width;
+            changed-to(t) => { root.changed(f.id, t); }
+            toggled(v) => { root.toggled(f.id, v); }
+            picked(n) => { root.picked(f.id, n); }
+            pressed => { root.pressed(f.id); }
+            insert(n) => { root.insert(f.id, n); }
+        }
+    }
+}
