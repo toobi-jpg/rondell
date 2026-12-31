@@ -74,6 +74,10 @@ Rondell keeps what the user copies while a ring that's on holds a Clipboard hist
 - **Live:** a copy the listener keeps (`read`) and Settings' Clear history (`UiEvent::ClipboardClear`) send `CoreMsg::ClipAdded` → `copied` lists again while open.
 - **Close:** fades out (`hide_keep` in `tick`), its thumbnails dropped; Esc, ×, Alt+F4, a paste give the focus back (Esc to its own window closes it after "ready" too, before the page has the focus: `Kind::esc_closes`); another program taking the foreground once the panel held it (`pure::note_foreground`, never pinned) closes it where the user went. The WebView goes 120 s after (`IDLE`); its process dying reloads an open one (`recover`) with a fresh show.
 
+### The panel in the light build
+- `src/light/clip_panel.rs` (the same methods and glass) and `ui/light/clip.slint` (`ClipWindow`, made at each open, dropped after a close). Rust keeps the list (`List`: `filter`, `go`), the search folds as `clip.js` `fold`; the window's callbacks come as `Msg::ClipPage` (`page_op`). Thumbnails are pixels (`ring.rs` `panel_mems`), memory only.
+- Other than the page: Home and End select, Ctrl+P pins the selected copy, Esc clears a search first, Clear all asks.
+
 ## Rules
 - **N116** The clipboard page gets copies only by id from Rust (`panel_item`: a text's first 400 characters and a longer one's first 4,000 folded for search, a picture's size, file names (a root: its drive or share's name), thumbnails as `data:` PNGs); never a path, never a web load (`PAGE.csp`, InPrivate); its messages are origin-checked and ids parsed as decimal numbers (`page_op`). Nothing logged.
 - **N112** Clipboard history listens only while a ring that's on holds a Clipboard history pill, or the library has one with a key (`clipboard::sync` at start and on SettingsChanged); the update is read on a `clipboard` worker under `win::clipboard_lock()` (N1, N68), never on the UI thread.

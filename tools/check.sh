@@ -3,7 +3,7 @@
 #   bash tools/check.sh [--exe] [--all] [--no-rust] [--no-js] [node test name …]
 #   (default)  the format, cargo test, then the Node tests, 8 at a time (with names: only the files whose name holds one)
 #   --exe      builds target/fast/rondell.exe first, to try the change by hand (tools/live.ps1 start)
-#   --all      what a pull request needs: the format, Clippy, the release build, both test suites, the docs
+#   --all      what a pull request needs: the format, Clippy, the release build, both test suites, the light build, the docs
 #              (tools/check-docs.js), the crates' licences and known vulnerabilities (cargo deny) and llama.cpp's own
 #              advisories (warnings only)
 # One line per stage, STAGE OK|FAILED <s>s, with the first errors; full logs in target/check-*.log. Exit 1 when one fails.
@@ -51,6 +51,8 @@ if (( rust )); then
   (( all )) && stage "BUILD release" cargo build --locked --release --message-format=short
   (( exe )) && stage "BUILD fast" cargo build --profile fast --message-format=short
   stage "TEST" cargo test --message-format=short
+  (( all )) && stage "CLIPPY light" cargo clippy --locked --all-targets --no-default-features --message-format=short -- -D warnings
+  (( all )) && stage "TEST light" cargo test --no-default-features --message-format=short
 fi
 
 if (( js )); then

@@ -3,6 +3,7 @@
 //   assets/brand/lockup-app.svg      the name as a logo, at 24 px, as outlines: "r", the ring turned 45° as the "o", "ndell" in Lora 500
 //   assets/rondell.ico, rondell.png    the app icon: the ring on a dark tile
 //   assets/tray-dark.ico, tray-light.ico   the tray icon on a dark / light taskbar: the ring alone
+//   assets/light/rustyring.ico, rustyring.png   the light build's app icon: the ring in ember on a near-black tile
 // The ring is RING below. The app ships no Lora (its licence: assets/brand/Lora-OFL.txt): Chromium prints the words to a
 // PDF, which carries Lora 500's glyphs as Type 3 outlines, and those become the lockup's paths. Icons are rendered by
 // Chromium and packed as PNG-in-ICO.
@@ -144,6 +145,10 @@ async function png(page, html, px) {
 const TILE = "#315D63";
 const tile = (px) => `<div style="width:${px}px;height:${px}px;border-radius:22%;display:grid;place-items:center;
   background:${TILE};box-shadow:inset 0 0 0 ${Math.max(1, px / 256)}px rgba(255,255,255,.06)"><div style="transform:rotate(45deg);display:grid">${ringAt(Math.round(px * 0.58), T1)}</div></div>`;
+// RustyRing's (the light build): the same ring in RustyFiles' ember, on its near-black
+const EMBER = `<defs><linearGradient id="e" gradientUnits="userSpaceOnUse" x1="0" y1="${RH}" x2="${RW}" y2="0"><stop offset="0" stop-color="#ff6a1a"/><stop offset="1" stop-color="#ffd2a6"/></linearGradient></defs>`;
+const lightTile = (px) => `<div style="width:${px}px;height:${px}px;border-radius:22%;display:grid;place-items:center;
+  background:linear-gradient(#2c2c31,#0b0b0d);box-shadow:inset 0 0 0 ${Math.max(1, px / 256)}px rgba(255,255,255,.08)"><div style="transform:rotate(45deg);display:grid">${ringAt(Math.round(px * 0.58), "url(#e)").replace(">", ">" + EMBER)}</div></div>`;
 
 // PNG-in-ICO: a header, one directory entry per size, then the PNGs
 function ico(pngs) {
@@ -181,6 +186,11 @@ function ico(pngs) {
   for (const px of APP) app.push([px, await png(page, tile(px), px)]);
   write(out("rondell.ico"), ico(app));
   write(out("rondell.png"), await png(page, tile(512), 512));
+  fs.mkdirSync(out("light"), { recursive: true });
+  const light = [];
+  for (const px of APP) light.push([px, await png(page, lightTile(px), px)]);
+  write(out("light", "rustyring.ico"), ico(light));
+  write(out("light", "rustyring.png"), await png(page, lightTile(512), 512));
   for (const [name, color] of [["tray-dark.ico", "#ffffff"], ["tray-light.ico", "#1a1a1a"]]) {
     const list = [];
     for (const px of TRAY) list.push([px, await png(page, `<div style="transform:rotate(45deg);display:grid">${ringAt(px, color)}</div>`, px)]);

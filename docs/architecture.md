@@ -16,13 +16,17 @@ Paths relative to `src/`. UI = the main thread.
 | :--- | :--- | :--- |
 | `main.rs` | startup (Key files) | UI |
 | `app.rs` | `App`: ring, prompt bar, status pill (HUD), volume overlay, the message queue | UI |
-| `notes.rs`, `notes_files.rs` | the note window, the notes file and files in notes ([notes](notes.md)) | UI; files: workers |
+| `notes.rs`, `notes_model.rs`, `notes_files.rs` | the note window, the notes file and files in notes ([notes](notes.md)) | UI; files: workers |
 | `answer.rs`, `panel.rs`, `qsguard.rs` | chat panel, WebView2 windows, what they may serve and open; `answer::panel_open`: an atomic, for workers and showIf | UI |
 | `clip_panel.rs`, `frame.rs` | the clipboard panel; where a panel's glass sits, moves and was last left | UI |
 | `picker.rs` | the screen picker: drag a region or pick a point ([native-ui](native-ui.md)) | UI; the pill's worker waits |
 | `fonts.rs` | the chat panel's font: installed families (DirectWrite), `valid` ([answer-panel](answer-panel.md) N94) | listed once on a worker; `valid` any |
 | `saveas.rs` | a file the answer page hands over (`save:`), written where the Save dialog says | dialog on a worker |
-| `settings.rs` | the Settings window and its page ops, DPAPI (`protect`), env-var lookup | UI |
+| `settings.rs` | the Settings window and its page ops | UI |
+| `secrets.rs` | DPAPI (`protect`, `seal`), env-var lookup, `strip_export` | any |
+| `streams.rs` | what running turns pushed, kept for a page that opens later | UI |
+| `brand.rs` | every name of the build: folders, link, mutex, window classes, temp files (`build.rs` reads it too) | any |
+| `light/` | the light build (`--no-default-features`, no WebView2): `settings`, `answer`, `notes` and `clip_panel` with the same types and methods; its windows are in `ui/light/`. No file search and no launcher: `core/files/light.rs`, `core/launcher/light.rs` and `light/find.rs` stand in for them | UI |
 | `store.rs` | the settings file's one owner ([settings-and-store](settings-and-store.md)) | reads: any; writes: UI |
 | `sound.rs` | ring hover, event (`open`, `choose`, `done`, `error`) and volume-tick sounds from `assets/sounds/`, `PlaySound` from memory, the latest only ([native-ui](native-ui.md)) | one `sound` worker (a thread's first `PlaySound` blocks) |
 | `paths.rs`, `assets.rs` | every file and folder; the page files, the root's files and `services.json` built into the exe (`build.rs`) | any |

@@ -1,0 +1,179 @@
+// Every page of Settings but the rings' is the same thing: cards of rows, which Rust makes (src/light/pages) and hears back
+// from by each row's id. A question over the window (Ask) holds the same rows.
+import { Ink } from "../../tokens.slint";
+import { Btn, Card, Dialog, Field, Icons, IconBtn, Option, Row, Scroll, Seg, Select, Switch, T } from "../controls.slint";
+
+export struct PrefRow {
+    id: string,
+    kind: string,          // "switch", "choice" (dropdown), "seg", "text", "secret", "list" (a box to pick from), "bar" (a download); "" for only its value and buttons
+    title: string,
+    value: string,         // the text of a field, else a quiet text before the control
+    placeholder: string,
+    warn: string,          // the row's triangle
+    on: bool,              // switch
+    options: [string],     // choice, seg, list
+    current: int,          // choice, seg, list: -1 for none
+    progress: float,       // bar: 0 to 1
+    buttons: [string],     // after the control
+    trash: bool,           // a bin at the end
+    fixed: bool,           // shown, but can't be changed
+}
+
+export struct PrefCard {
+    title: string,
+    rows: [PrefRow],
+}
+
+export global Prefs {
+    in property <[PrefCard]> cards;
+    callback toggled(string, bool);
+    callback picked(string, int);
+    callback typing(string, string);  // each change of a field
+    callback typed(string, string);   // Enter, or the keyboard left it
+    callback pressed(string, int);    // a button by its index, -1 the bin
+}
+
+// The question over the window; "" as its title: none
+export global Ask {
+    in property <string> title;
+    in property <string> body;
+    in property <string> yes;
+    in property <string> no;
+    in property <bool> danger;
+    in property <bool> ready: true;
+    in property <[PrefRow]> rows;
+    callback answer(bool);
+}
+
+component Pref inherits Row {
+    in property <PrefRow> pref;
+    in property <length> field-width: 260px;
+    title: pref.title;
+    warn: pref.warn;
+    if pref.value != "" && pref.kind != "text" && pref.kind != "secret": T {
+        text: root.pref.value;
+        color: Ink.t2;
+        overflow: elide;
+        max-width: 280px;
+    }
+    if pref.kind == "switch": Switch {
+        on: root.pref.on;
+        enabled: !root.pref.fixed;
+        label: root.pref.title;
+        toggled(v) => { Prefs.toggled(root.pref.id, v); }
+    }
+    if pref.kind == "choice": Select {
+        width: 200px;
+        options: root.pref.options;
+        current: root.pref.current;
+        placeholder: root.pref.placeholder;
+        enabled: !root.pref.fixed;
+        picked(i) => { Prefs.picked(root.pref.id, i); }
+    }
+    if pref.kind == "seg": Seg {
+        options: root.pref.options;
+        current: root.pref.current;
+        picked(i) => { Prefs.picked(root.pref.id, i); }
+    }
+    if pref.kind == "text" || pref.kind == "secret": Field {
+        // (typing ends the binding of the text)
+        property <string> value: root.pref.value;
+        changed value => { self.text = self.value; }
+        init => { self.text = self.value; }
+        width: root.field-width;
+        placeholder: root.pref.placeholder;
+        secret: root.pref.kind == "secret";
+        wrong: root.pref.warn != "";
+        edited(t) => { Prefs.typing(root.pref.id, t); }
+        done(t) => { Prefs.typed(root.pref.id, t); }
+    }
+    if pref.kind == "bar": VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 140px;
+            height: 4px;
+            border-radius: 2px;
+            background: Ink.s3;
+            clip: true;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(root.pref.progress, 0, 1);
+                background: Ink.accent;
+            }
+        }
+    }
+    for b[i] in pref.buttons: Btn {
+        text: b;
+        small: true;
+        enabled: !root.pref.fixed;
+        clicked => { Prefs.pressed(root.pref.id, i); }
+    }
+    if pref.trash: IconBtn {
+        size: 26px;
+        icon: Icons.trash;
+        label: "Remove " + root.pref.title;
+        danger: true;
+        clicked => { Prefs.pressed(root.pref.id, -1); }
+    }
+}
+
+component PrefList inherits Rectangle {
+    in property <PrefRow> pref;
+    height: min(148px, pref.options.length * 32px + 8px);
+    border-radius: 8px;
+    background: Ink.s1;
+    Scroll {
+        pad: 4px;
+        gap: 0px;
+        for o[i] in root.pref.options: Option {
+            text: o;
+            picked: i == root.pref.current;
+            clicked => { Prefs.picked(root.pref.id, i); }
+        }
+    }
+}
+
+export component PrefCards inherits VerticalLayout {
+    in property <length> field-width: 260px;
+    alignment: start;
+    spacing: 18px;
+    for c in Prefs.cards: Card {
+        title: c.title;
+        for r[i] in c.rows: Pref {
+            pref: r;
+            first: i == 0;
+            field-width: root.field-width;
+        }
+    }
+}
+
+export component PrefsPage inherits Rectangle {
+    in property <string> title;
+    Scroll {
+        pad: 0px;
+        VerticalLayout {
+            padding: 24px;
+            padding-top: 18px;
+            spacing: 16px;
+            T { text: root.title; size: 20px; font-weight: 600; }
+            PrefCards { }
+        }
+    }
+}
+
+export component AskDialog inherits Dialog {
+    title: Ask.title;
+    body: Ask.body;
+    yes: Ask.yes;
+    no: Ask.no;
+    danger: Ask.danger;
+    yes-enabled: Ask.ready;
+    box-width: 480px;
+    answer(v) => { Ask.answer(v); }
+    if Ask.rows.length > 0: VerticalLayout {
+        for r[i] in Ask.rows: VerticalLayout {
+            if r.kind != "list": Pref { pref: r; first: true; }
+            if r.kind == "list": PrefList { pref: r; }
+        }
+    }
+}

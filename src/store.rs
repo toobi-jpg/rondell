@@ -31,11 +31,21 @@ fn state() -> MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// The stock rings without the pills this build can't run (the light build has no Find files)
+pub(crate) fn fit_build(defaults: &mut Value) {
+    for ring in defaults["rings"].as_array_mut().into_iter().flatten() {
+        if let Some(pills) = ring["pills"].as_array_mut() {
+            pills.retain(|p| !crate::core::engine::pill_missing(p));
+        }
+    }
+}
+
 // At startup. Ok(Some(text)): the file couldn't be read, the defaults run (the HUD says so); Err: not even the
 // defaults could be read, so the app can't start.
 pub fn init() -> Result<Option<String>, String> {
     // Built into the exe (assets.rs), never read from beside it
-    let defaults: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).map_err(|e| format!("{}: {e}", paths::DEFAULTS))?;
+    let mut defaults: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).map_err(|e| format!("{}: {e}", paths::DEFAULTS))?;
+    fit_build(&mut defaults);
     let (current, error) = match read_file(&paths::settings_file()) {
         Ok(Some(v)) if v.is_object() => (prepare(v, &defaults), None),
         Ok(Some(_)) => (prepare(defaults.clone(), &defaults), Some("not a JSON object".to_string())),
@@ -120,7 +130,7 @@ pub fn save_page(mut settings: Value) -> Result<(Value, Value), String> {
                 continue;
             }
             if !plain.is_empty() {
-                let key = crate::settings::protect(&plain).ok_or("couldn't encrypt the key")?;
+                let key = crate::secrets::protect(&plain).ok_or("couldn't encrypt the key")?;
                 keys[name.as_str()] = key.clone().into();
                 p.insert("key".into(), key.into());
             } else if remove {
@@ -146,7 +156,7 @@ fn protect_named(settings: &mut Value, old: &Value) -> Result<Value, String> {
         let plain = e.remove("plainKey").and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
         let name = key_name(e.get("name").and_then(Value::as_str).unwrap_or(""));
         if !plain.is_empty() {
-            let key = crate::settings::protect(&plain).ok_or("couldn't encrypt the key")?;
+            let key = crate::secrets::protect(&plain).ok_or("couldn't encrypt the key")?;
             named[name.as_str()] = key.clone().into();
             e.insert("key".into(), key.into());
         } else if e.get("key").and_then(Value::as_str).unwrap_or("").is_empty() {
@@ -176,6 +186,20 @@ pub fn set_pinned(section: &str, pinned: bool) -> Result<(), String> {
             panel.insert("pinned".into(), pinned.into());
         }
     })
+}
+
+// The light build's Import: its settings with a file's in their place (light/pages/about.rs). Like a file that's read they go
+// through the migrations
+#[cfg(not(feature = "full"))]
+pub fn import(v: Value) -> Result<(), String> {
+    writable()?;
+    commit(prepare(v, &defaults()), false)
+}
+
+// The light build's first run opened Settings, which stands in for the welcome window (Core::first_run)
+#[cfg(not(feature = "full"))]
+pub fn set_onboarded() -> Result<(), String> {
+    update(|s| s["onboarded"] = true.into())
 }
 
 fn writable() -> Result<Arc<Value>, String> {
@@ -663,6 +687,10 @@ pub fn normalize(v: Value, defaults: &Value) -> Value {
                 f.insert("on".into(), false.into());
             }
             f.insert(k.into(), list.into());
+        }
+        // The light build has no file search, so nothing downloads or starts for it
+        if cfg!(not(feature = "full")) {
+            f.insert("on".into(), false.into());
         }
         // What indexing does on battery (files::gate::Battery): nothing, reading only, or as on mains
         one_of(f, "battery", &["pause", "light", "full"], "light");
@@ -2125,6 +2153,20 @@ mod tests {
         })
     }
 
+    // What a saved files.on: true loads as: the light build has no file search
+    const FILES_ON: bool = cfg!(feature = "full");
+
+    // The light build has no file search: no stock pill needs it, and it stays off whatever the file says
+    #[cfg(not(feature = "full"))]
+    #[test]
+    fn the_light_build_has_no_file_search() {
+        let mut d: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).unwrap();
+        assert!(d["rings"].to_string().contains(r#""type":"files""#));
+        fit_build(&mut d);
+        assert!(!d["rings"].to_string().contains(r#""type":"files""#));
+        assert_eq!(normalize(json!({"rings": [], "files": {"on": true, "roots": []}}), &d)["files"]["on"], false);
+    }
+
     #[test]
     fn file_search_keeps_only_local_roots() {
         // A share or device path in a (maybe imported) file would send this PC's sign-in there or walk a device
@@ -2132,12 +2174,12 @@ mod tests {
             json!(["C:\\Users\\x\\Documents", "\\\\evil\\share", "//evil/share", "\\\\?\\UNC\\evil\\share", "\\\\.\\pipe\\x", "\\\\?\\C:\\x", "C:\\Work"]);
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": roots}}), &defaults());
         assert_eq!(s["files"]["roots"], json!(["C:\\Users\\x\\Documents", "C:\\Work"]));
-        assert_eq!(s["files"]["on"], true);
+        assert_eq!(s["files"]["on"], FILES_ON);
         // Only shares: none left would index the home folder instead, so file search goes off
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": ["\\\\nas\\photos"]}}), &defaults());
         assert_eq!((&s["files"]["on"], &s["files"]["roots"]), (&json!(false), &json!([])));
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": []}}), &defaults());
-        assert_eq!(s["files"]["on"], true, "no roots: the home folder, as chosen");
+        assert_eq!(s["files"]["on"], FILES_ON, "no roots: the home folder, as chosen");
     }
 
     #[test]
@@ -2463,11 +2505,11 @@ mod tests {
         );
         assert_eq!(
             files(json!({"on": true, "images": true})),
-            json!({"on": true, "images": true, "roots": [], "exclude": [], "battery": "light", "preview": true})
+            json!({"on": FILES_ON, "images": true, "roots": [], "exclude": [], "battery": "light", "preview": true})
         );
         assert_eq!(
             files(json!({"on": true})),
-            json!({"on": true, "images": false, "roots": [], "exclude": [], "battery": "light", "preview": true}),
+            json!({"on": FILES_ON, "images": false, "roots": [], "exclude": [], "battery": "light", "preview": true}),
             "a file from before images: off"
         );
         assert_eq!(
@@ -2555,7 +2597,7 @@ mod tests {
         let named = protect_named(&mut s, &old).unwrap();
         let k = &s["apiKeys"];
         assert_eq!((&k[0]["key"], &k[1]["key"], &k[3]["key"]), (&json!("b1"), &json!(""), &json!("b3")), "moved to another host: no key");
-        assert!(k[2].get("plainKey").is_none() && crate::settings::unprotect(k[2]["key"].as_str().unwrap()).as_deref() == Some("v"));
+        assert!(k[2].get("plainKey").is_none() && crate::secrets::unprotect(k[2]["key"].as_str().unwrap()).as_deref() == Some("v"));
         assert_eq!(named, json!({"new": k[2]["key"]}));
     }
 

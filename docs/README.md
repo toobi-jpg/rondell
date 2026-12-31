@@ -37,6 +37,7 @@ A press goes like this: hook thread → `Core::on_hook` → a worker copies the 
 | Building, tests, trying a change | `tools/check.sh`, `tools/live.ps1`, `tests/run.js` | [build-and-test](build-and-test.md) |
 | The installer, making a release | `tools/installer.ps1`, `.github/workflows/release.yml`, `src/update.rs` | [releasing](releasing.md) |
 | The add-on for RustyFiles | `src/rustyfiles.rs`, `src/look.rs` | [rustyfiles](rustyfiles.md) |
+| RustyRing, the light build without WebView2 | `src/brand.rs`, `src/light/`, `ui/light/` | [light-build](light-build.md) |
 | Settings file: defaults, migration, keys, export | `src/store.rs`, `Rondell.defaults.json` | [settings-and-store](settings-and-store.md) |
 | Settings window and welcome | `src/settings.rs`, `settings/shell.js`, `settings/welcome.js` | [settings-window](settings-window.md) |
 | Colours, spacing, shared controls | `settings/settings.css`, `settings/controls.js`, `ui/tokens.slint` | [design-core](design-core.md) |

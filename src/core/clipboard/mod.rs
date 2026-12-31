@@ -681,7 +681,7 @@ fn write_pinned(file: &Path, pinned: &[Kind]) -> bool {
             Err(e) => e.kind() == std::io::ErrorKind::NotFound,
         };
     }
-    let Some(sealed) = crate::settings::seal(&encode(pinned)) else { return false };
+    let Some(sealed) = crate::secrets::seal(&encode(pinned)) else { return false };
     file.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && store::write_atomic(file, &sealed).is_ok()
 }
 
@@ -690,7 +690,7 @@ fn write_pinned(file: &Path, pinned: &[Kind]) -> bool {
 // session (edit's NO_SAVE). The log says which, never what's in it
 fn read_pinned(file: &Path) -> Option<Vec<Kind>> {
     let pinned = match std::fs::read(file) {
-        Ok(sealed) => crate::settings::unseal(&sealed).and_then(|b| decode(&b)),
+        Ok(sealed) => crate::secrets::unseal(&sealed).and_then(|b| decode(&b)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
         Err(_) => None,
     };

@@ -3,6 +3,7 @@
 #   RondellApp-<version>-full.nupkg   the package that installed copies update themselves with (src/update.rs)
 #   releases.win.json                 the feed that names it; services.json's updateFeedUrl is the address of its folder
 #   rondell-<version>-x64.zip         the same rondell.exe for RustyFiles' add-on store (docs/rustyfiles.md)
+#   rustyring-<version>-x64.zip       RustyRing, the light build without WebView2, for the same store (docs/light-build.md)
 #   notes.md                          the release's text: its part of CHANGELOG.md, and the installer's SHA-256
 #
 #   powershell -ExecutionPolicy Bypass -File tools/installer.ps1
@@ -81,11 +82,22 @@ try {
     $zip = Join-Path $out "rondell-$version-x64.zip"
     Compress-Archive -LiteralPath (@($exe) + $dlls) -DestinationPath $zip -CompressionLevel Optimal
 
+    # The light build comes last: Cargo writes it over target\release\rondell.exe
+    cargo build --release --locked --no-default-features
+    if ($LASTEXITCODE) { Fail 'cargo build of the light build' }
+    $light = Join-Path $pack 'rustyring.exe'
+    Copy-Item $exe $light
+    $built = $latin.GetString([IO.File]::ReadAllBytes($light))
+    if ($built.Contains('VCRUNTIME140')) { Fail 'the light exe needs the C++ runtime DLLs' }
+    if (cargo tree --locked --no-default-features -e normal | Select-String '\b(wry|webview2-com) v') { Fail 'the light build has WebView2 in it' }
+    $lightZip = Join-Path $out "rustyring-$version-x64.zip"
+    Compress-Archive -LiteralPath (@($light) + $dlls) -DestinationPath $lightZip -CompressionLevel Optimal
+
     $sum = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
     $notes = @"
 $($part.Groups[1].Value.Trim())
 
-Download ``$packId-win-Setup.exe`` and start it. Windows warns you, because the installer isn't signed: click **More info**, then **Run anyway**. The ``.nupkg`` and ``.json`` files are for Rondell's own updates, and the ``.zip`` is for RustyFiles' add-on store.
+Download ``$packId-win-Setup.exe`` and start it. Windows warns you, because the installer isn't signed: click **More info**, then **Run anyway**. The ``.nupkg`` and ``.json`` files are for Rondell's own updates, and the ``.zip`` files are for RustyFiles' add-on store: ``rustyring`` is the light version.
 
 SHA-256 of ``$packId-win-Setup.exe``: ``$sum``
 "@
@@ -95,7 +107,9 @@ SHA-256 of ``$packId-win-Setup.exe``: ``$sum``
     if (-not $online) { Write-Output "No updateFeedUrl in services.json: what this installs never updates itself" }
     Write-Output "INSTALLER OK $version, $mb MB, SHA-256 $sum"
     Write-Output $setup
-    Write-Output "$zip ($((Get-Item $zip).Length) bytes, SHA-256 $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()))"
+    foreach ($z in $zip, $lightZip) {
+        Write-Output "$z ($((Get-Item $z).Length) bytes, SHA-256 $((Get-FileHash -Algorithm SHA256 $z).Hash.ToLowerInvariant()))"
+    }
 } finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $null
     Pop-Location

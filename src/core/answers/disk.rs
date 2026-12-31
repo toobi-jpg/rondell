@@ -177,7 +177,18 @@ pub fn safe(v: &Value) -> String {
 }
 
 pub fn write_page(path: &Path, template: &str, data: &Value) -> Result<(), String> {
-    write_atomic(path, &template.replace("__QS_DATA__", &safe(data)))
+    write_atomic(path, &page_html(template, data))
+}
+
+#[cfg(feature = "full")]
+fn page_html(template: &str, data: &Value) -> String {
+    template.replace("__QS_DATA__", &safe(data))
+}
+
+// The light build has no template: a small page of its own with the same data
+#[cfg(not(feature = "full"))]
+fn page_html(_template: &str, data: &Value) -> String {
+    crate::answer::page::html(data)
 }
 
 const FALLBACK_TEMPLATE: &str = "<!doctype html><meta charset=\"utf-8\"><title>Quick Search</title><pre id=\"qs-error\"></pre><script type=\"application/json\" id=\"qs-data\">__QS_DATA__</script>";
@@ -440,6 +451,7 @@ mod tests {
     use super::*;
 
     // Every file a page's ../lib/ names, written once; one changed or gone is written again, the rest left alone
+    #[cfg(feature = "full")]
     #[test]
     fn lib_beside_the_answers_folder() {
         let lib = std::env::temp_dir().join(format!("rondell-answers-lib-{}", std::process::id())).join("lib");

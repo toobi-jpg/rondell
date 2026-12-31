@@ -1,0 +1,417 @@
+// The light build's notes (light/notes.rs): the sticky note by the cursor, or the panel with every note. A note is a
+// column of its blocks: texts to write in, and the quotes, files and pictures between them. A text's row in `rows`
+// holds what's typed; Rust reads it from there.
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+import { Area, Base, Dialog, Field, Glyph, IconBtn, Icons, NavItem, Scroll, T } from "controls.slint";
+
+export struct NoteRow {
+    key: int,          // the same as long as the row is on screen
+    kind: string,      // text | quote | file | other (a block this version doesn't know)
+    text: string,      // a text's or a quote's
+    name: string,      // a file's
+    meta: string,      // its quiet line; a quote's source
+    icon: string,      // image | video | pdf | folder | file | missing | offline
+    broken: bool,      // the file isn't there
+    link: bool,        // the quote's source opens
+    reveal: bool,      // the file has a folder to show
+    has-thumb: bool,
+    thumb: image,
+}
+
+export struct NoteEntry {
+    id: string,
+    title: string,
+    date: string,
+}
+
+global Paths {
+    out property <string> list: "M 8 6 L 20 6 M 4 6.01 L 4.01 5.999 M 4 12.01 L 4.01 11.999 M 4 18.01 L 4.01 17.999 M 8 12 L 20 12 M 8 18 L 20 18";
+    out property <string> pin: "M 9.5 14.5 L 3 21 M 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.497 13.194 L 21.006 8.521 L 15.157 2.671 L 10.483 8.18 L 6.697 7.788 L 5 9.485 Z";
+    out property <string> folder: "M 2 11 V 4.6 C 2 4.269 2.269 4 2.6 4 H 8.778 C 8.921 4 9.06 4.051 9.169 4.144 L 12.332 6.856 C 12.44 6.949 12.579 7 12.722 7 H 21.4 C 21.731 7 22 7.269 22 7.6 V 11 M 2 11 V 19.4 C 2 19.731 2.269 20 2.6 20 H 21.4 C 21.731 20 22 19.731 22 19.4 V 11 M 2 11 H 22";
+    out property <string> page: "M 4 21.4 V 2.6 C 4 2.269 4.269 2 4.6 2 H 16.252 C 16.411 2 16.563 2.063 16.676 2.176 L 19.824 5.324 C 19.937 5.437 20 5.589 20 5.749 V 21.4 C 20 21.731 19.731 22 19.4 22 H 4.6 C 4.269 22 4 21.731 4 21.4 Z M 8 10 L 16 10 M 8 18 L 16 18 M 8 14 L 12 14 M 16 2 V 5.4 C 16 5.731 16.269 6 16.6 6 H 20";
+    out property <string> file: "M 4 21.4 V 2.6 C 4 2.269 4.269 2 4.6 2 H 16.252 C 16.411 2 16.563 2.063 16.676 2.176 L 19.824 5.324 C 19.937 5.437 20 5.589 20 5.749 V 21.4 C 20 21.731 19.731 22 19.4 22 H 4.6 C 4.269 22 4 21.731 4 21.4 Z M 16 2 V 5.4 C 16 5.731 16.269 6 16.6 6 H 20";
+    out property <string> missing: "M 12 8 L 12 12 M 12 16.01 L 12.01 15.999 M 9 3 H 4 V 6 M 4 11 V 13 M 20 11 V 13 M 15 3 H 20 V 6 M 9 21 H 4 V 18 M 15 21 H 20 V 18";
+    out property <string> offline: "M 10 17.01 L 10.01 16.999 M 6 17.01 L 6.01 16.999 M 2 13 V 20.4 C 2 20.731 2.269 21 2.6 21 H 21.4 C 21.731 21 22 20.731 22 20.4 V 13 M 2 13 H 22 M 2 13 L 4.872 3.428 C 4.948 3.174 5.181 3 5.446 3 H 18.554 C 18.819 3 19.052 3.174 19.128 3.428 L 22 13";
+    out property <string> image: "M 21 3.6 V 20.4 C 21 20.731 20.731 21 20.4 21 H 3.6 C 3.269 21 3 20.731 3 20.4 V 3.6 C 3 3.269 3.269 3 3.6 3 H 20.4 C 20.731 3 21 3.269 21 3.6 Z M 3 16 L 10 13 L 21 18 M 16 10 C 14.895 10 14 9.105 14 8 C 14 6.895 14.895 6 16 6 C 17.105 6 18 6.895 18 8 C 18 9.105 17.105 10 16 10 Z";
+    out property <string> video: "M 21 3.6 V 20.4 C 21 20.731 20.731 21 20.4 21 H 3.6 C 3.269 21 3 20.731 3 20.4 V 3.6 C 3 3.269 3.269 3 3.6 3 H 20.4 C 20.731 3 21 3.269 21 3.6 Z M 9.898 8.513 C 9.498 8.284 9 8.573 9 9.034 V 14.966 C 9 15.427 9.498 15.716 9.898 15.487 L 15.088 12.521 C 15.491 12.291 15.491 11.709 15.088 11.479 L 9.898 8.513 Z";
+    public pure function of(kind: string) -> string {
+        kind == "image" ? image : kind == "video" ? video : kind == "pdf" ? page : kind == "folder" ? folder : kind == "missing" ? missing : kind == "offline" ? offline : file
+    }
+}
+
+// A quote, a file or a block of another version. The arrow keys reach it; Backspace or Delete then removes it
+component Item inherits Rectangle {
+    in property <NoteRow> it;
+    property <bool> quote: it.kind == "quote";
+    property <bool> file: it.kind == "file";
+    property <bool> hot: (quote || file) && (touch.has-hover || source.has-hover || folder.hovered || x.hovered || keys.has-focus);
+    callback open;
+    callback reveal;
+    callback remove;
+    callback step(int);
+    public function focus-now() { keys.focus(); }
+    height: quote ? words.height + (it.meta == "" ? 16px : 38px) : 48px;
+    border-radius: 12px;
+    background: hot && file ? Ink.hover : Ink.s1;
+    border-width: keys.has-focus ? 1.5px : 0;
+    border-color: Ink.line-hi;
+    animate background { duration: 140ms; }
+    keys := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: root.quote || root.file;
+        key-pressed(e) => {
+            if (e.text == Key.Backspace || e.text == Key.Delete) {
+                if (root.quote || root.file) { root.remove(); }
+                return accept;
+            }
+            if (e.text == Key.UpArrow || e.text == Key.LeftArrow) { root.step(-1); return accept; }
+            if (e.text == Key.DownArrow || e.text == Key.RightArrow) { root.step(1); return accept; }
+            if (e.text == Key.Return) { root.open(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.quote || root.file;
+        mouse-cursor: root.file ? pointer : default;
+        clicked => { if (root.file) { root.open(); } }
+    }
+    if root.quote: Rectangle {
+        x: 0;
+        y: 10px;
+        width: 2px;
+        height: parent.height - 20px;
+        border-radius: 1px;
+        background: Ink.accent;
+    }
+    words := T {
+        visible: root.quote;
+        x: 12px;
+        y: 8px;
+        width: parent.width - 46px;
+        height: self.preferred-height;
+        text: root.quote ? root.it.text : "";
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    source := TouchArea {
+        visible: root.quote && root.it.meta != "";
+        enabled: root.it.link;
+        x: 12px;
+        y: parent.height - 27px;
+        width: min(from.preferred-width, parent.width - 24px);
+        height: 20px;
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+        from := T {
+            width: 100%;
+            height: 100%;
+            text: root.it.meta;
+            size: 12px;
+            color: root.it.link && source.has-hover ? Ink.t1 : Ink.t3;
+            overflow: elide;
+        }
+    }
+    if !root.quote: Rectangle {
+        x: 8px;
+        y: 8px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: Ink.s2;
+        if root.it.has-thumb && !root.it.broken: Image {
+            width: 100%;
+            height: 100%;
+            source: root.it.thumb;
+            image-fit: cover;
+        }
+        if !root.it.has-thumb || root.it.broken: Glyph {
+            x: 8px;
+            y: 8px;
+            size: 16px;
+            icon: Paths.of(root.it.icon);
+            ink: root.it.broken ? Ink.t3 : Ink.t2;
+        }
+    }
+    if !root.quote: VerticalLayout {
+        x: 50px;
+        width: parent.width - 50px - (root.hot ? (folder.visible ? 64px : 36px) : 10px);
+        height: 100%;
+        alignment: center;
+        spacing: 1px;
+        T {
+            text: root.it.name;
+            font-weight: 600;
+            color: root.it.broken ? Ink.t2 : Ink.t1;
+            overflow: elide;
+        }
+        if root.it.meta != "": T {
+            text: root.it.meta;
+            size: 12px;
+            color: root.it.broken ? Ink.danger : Ink.t3;
+            overflow: elide;
+        }
+    }
+    folder := IconBtn {
+        x: parent.width - 60px;
+        y: 11px;
+        size: 26px;
+        visible: root.hot && root.file && root.it.reveal && !root.it.broken;
+        icon: Paths.folder;
+        label: "Show in folder";
+        clicked => { root.reveal(); }
+    }
+    x := IconBtn {
+        x: parent.width - 32px;
+        y: root.quote ? 4px : 11px;
+        size: 26px;
+        visible: root.hot;
+        icon: Icons.close;
+        label: "Remove";
+        clicked => { root.remove(); }
+    }
+}
+
+// An edge or the top band of the panel: Rust follows the cursor from "start" to "end"
+component Grip inherits TouchArea {
+    callback go(string);
+    pointer-event(e) => {
+        if (e.button == PointerEventButton.left) {
+            if (e.kind == PointerEventKind.down) { root.go("start"); }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.go("end"); }
+        }
+    }
+    moved => { if (self.pressed) { root.go("move"); } }
+}
+
+export component NotesWindow inherits Window {
+    in property <bool> panel;
+    in property <bool> pinned;
+    in property <bool> closing;            // fades out with the glass
+    in property <[NoteRow]> rows;
+    in property <[NoteEntry]> list;
+    in property <string> current;          // the note shown: its id
+    in property <bool> fresh;              // it's empty, so not in the list
+    in-out property <string> deleting;     // the id the question is about
+    in-out property <int> removing: -1;    // a saved picture's row, asked about
+    // The row (key) that takes the keyboard next, its caret at `focus-at` (a byte of its text)
+    in-out property <int> focus-key: -1;
+    in-out property <int> focus-at;
+    in-out property <int> focus-tick;
+    callback edited(int /*key*/, string);
+    callback join(int /*key*/);
+    callback open(int);
+    callback reveal(int);
+    callback remove(int);
+    callback paste() -> bool;                // files or a picture on the clipboard: Rust adds them
+    callback measured(length);
+    callback select(string);
+    callback new-note;
+    callback delete-note(string);
+    callback search(string);
+    callback all-notes;
+    callback set-pin(bool);
+    callback leave;
+    callback move(string);
+    callback resize(string /*edges*/, string);
+
+    out property <length> content: page.content;
+    property <length> side: panel ? 184px : 0px;
+
+    title: "RustyRing Notes";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Type.family;
+
+    function go(i: int, at: int) {
+        if (i >= 0 && i < rows.length) {
+            focus-key = rows[i].key;
+            focus-at = at;
+            focus-tick += 1;
+        }
+    }
+
+    FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.leave();
+                return accept;
+            }
+            reject
+        }
+        opacity: root.closing ? 0 : 1;
+        animate opacity { duration: 160ms; easing: ease-out; }
+
+        if root.panel: Rectangle {
+            x: 0;
+            width: root.side;
+            VerticalLayout {
+                padding: 8px;
+                padding-top: 14px;
+                spacing: 6px;
+                Field {
+                    placeholder: "Search";
+                    edited(t) => { root.search(t); }
+                }
+                NavItem {
+                    text: "New note";
+                    icon: Icons.plus;
+                    on: root.fresh;
+                    clicked => { root.new-note(); }
+                }
+                Scroll {
+                    pad: 0px;
+                    gap: 2px;
+                    vertical-stretch: 1;
+                    for n in root.list: NavItem {
+                        text: n.title;
+                        detail: n.date;
+                        on: n.id == root.current;
+                        removable: true;
+                        clicked => { root.select(n.id); }
+                        removed => { root.deleting = n.id; }
+                    }
+                }
+            }
+            Rectangle {
+                x: parent.width - 1px;
+                y: 14px;
+                width: 1px;
+                height: parent.height - 28px;
+                background: Base.hair;
+            }
+        }
+
+        Rectangle {
+            x: root.side;
+            width: parent.width - root.side;
+            // Beside and under the text: the keyboard goes to its end
+            TouchArea {
+                mouse-cursor: MouseCursor.text;
+                clicked => { root.go(root.rows.length - 1, 2147483647); }
+            }
+            page := Scroll {
+                x: 0;
+                width: parent.width - 36px;
+                pad: 12px;
+                gap: 4px;
+                changed content => { root.measured(self.content); }
+                for r[i] in root.rows: Rectangle {
+                    property <int> tick: root.focus-tick;
+                    function take() {
+                        if (root.focus-key == r.key) {
+                            root.focus-key = -1;
+                            if (r.kind == "text") {
+                                area.caret-to(root.focus-at);
+                            } else {
+                                item.focus-now();
+                                page.offset = min(0px, max(page.offset, -self.y + 8px));
+                                page.offset = min(page.offset, page.height - self.y - self.height - 8px);
+                            }
+                        }
+                    }
+                    init => { self.take(); }
+                    changed tick => { self.take(); }
+                    height: r.kind == "text" ? area.content : item.height;
+                    area := Area {
+                        visible: r.kind == "text";
+                        height: self.content;
+                        bare: true;
+                        grows: true;
+                        text <=> r.text;
+                        edited(t) => { root.edited(r.key, t); }
+                        caret-moved(y) => {
+                            // the caret's line stays in view
+                            if (self.has-focus) {
+                                page.offset = min(0px, max(page.offset, -(parent.y + y - 12px)));
+                                page.offset = min(page.offset, page.height - parent.y - y - 40px);
+                            }
+                        }
+                        key(e) => {
+                            if (e.text == Key.Backspace && self.at-start && i > 0) {
+                                if (root.rows[i - 1].kind == "text") { root.join(r.key); } else { root.go(i - 1, 0); }
+                                return accept;
+                            }
+                            if (e.text == Key.UpArrow && !e.modifiers.shift && self.on-first && i > 0) {
+                                root.go(i - 1, 2147483647);
+                                return accept;
+                            }
+                            if (e.text == Key.DownArrow && !e.modifiers.shift && self.on-last && i + 1 < root.rows.length) {
+                                root.go(i + 1, 0);
+                                return accept;
+                            }
+                            if (e.modifiers.control && !e.modifiers.alt && (e.text == "v" || e.text == "V") && root.paste()) {
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                    item := Item {
+                        visible: r.kind != "text";
+                        it: r;
+                        open => { root.open(r.key); }
+                        reveal => { root.reveal(r.key); }
+                        remove => {
+                            // (a saved picture is nowhere else)
+                            if (r.kind == "file" && !r.reveal) { root.removing = r.key; } else { root.remove(r.key); }
+                        }
+                        step(by) => { root.go(i + by, by < 0 ? 2147483647 : 0); }
+                    }
+                }
+            }
+            if !root.panel: IconBtn {
+                x: parent.width - 34px;
+                y: 8px;
+                size: 26px;
+                icon: Paths.list;
+                label: "All notes";
+                clicked => { root.all-notes(); }
+            }
+            if root.panel: IconBtn {
+                x: parent.width - 36px;
+                y: 12px;
+                size: 26px;
+                icon: Icons.close;
+                label: "Close";
+                clicked => { root.leave(); }
+            }
+            if root.panel: IconBtn {
+                x: parent.width - 36px;
+                y: 42px;
+                size: 26px;
+                on: root.pinned;
+                icon: Paths.pin;
+                label: "Pin";
+                clicked => { root.set-pin(!root.pinned); }
+            }
+        }
+        if root.panel: Grip { y: 0; height: 12px; mouse-cursor: MouseCursor.move; go(m) => { root.move(m); } }
+        if root.panel: Grip { x: 0; width: 6px; mouse-cursor: ew-resize; go(m) => { root.resize("l", m); } }
+        if root.panel: Grip { x: parent.width - 6px; width: 6px; mouse-cursor: ew-resize; go(m) => { root.resize("r", m); } }
+        if root.panel: Grip { y: parent.height - 6px; height: 6px; mouse-cursor: ns-resize; go(m) => { root.resize("b", m); } }
+        if root.panel: Grip { x: 0; y: parent.height - 14px; width: 14px; height: 14px; mouse-cursor: nesw-resize; go(m) => { root.resize("lb", m); } }
+        if root.panel: Grip { x: parent.width - 14px; y: parent.height - 14px; width: 14px; height: 14px; mouse-cursor: nwse-resize; go(m) => { root.resize("rb", m); } }
+        if root.deleting != "": Dialog {
+            border-radius: 28px;       // the glass's (PANEL_RADIUS)
+            title: "Delete this note?";
+            yes: "Delete";
+            danger: true;
+            answer(yes) => {
+                root.go(root.rows.length - 1, 2147483647);
+                if (yes) { root.delete-note(root.deleting); }
+                root.deleting = "";
+            }
+        }
+        if root.removing >= 0: Dialog {
+            border-radius: 28px;
+            title: "Remove this picture?";
+            yes: "Remove";
+            danger: true;
+            answer(yes) => {
+                root.go(root.rows.length - 1, 2147483647);
+                if (yes) { root.remove(root.removing); }
+                root.removing = -1;
+            }
+        }
+    }
+}
