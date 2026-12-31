@@ -65,7 +65,7 @@ webview2-com = { version = "0.39", optional = true } # wry's: the controller's A
 pulldown-cmark = { version = "0.13", default-features = false } # the light build's answers (light/chat/markdown.rs); already in the tree through slint
 windows-numerics = "0.3"
 windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
-windows-future = "0.3" # IAsyncOperation, which core/media.rs waits for with a deadline
+windows-future = "0.101" # IAsyncOperation, which core/media.rs waits for with a deadline
 windows = { version = "0.62", features = [
     "Data_Pdf", # file search: a scanned PDF's pages rendered for OCR (core/files/ocr.rs)
     "Devices_Radios", # the Wireless step's Wi-Fi and Bluetooth switches (core/radio.rs)
