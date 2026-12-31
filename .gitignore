@@ -6,6 +6,7 @@ node_modules/
 /Rondell.settings.json
 /Icons/
 /QuickSearch/Answers/
+/RustyRing/
 
 # The tests' output, and a copy of a build
 /tests/out/

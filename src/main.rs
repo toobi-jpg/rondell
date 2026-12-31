@@ -1,24 +1,36 @@
 // Rondell: one exe. The UI thread runs Slint, the composition layers, the WebViews and the core (core/, driven by
 // app::Msg); blocking work runs on worker threads. The map is docs/architecture.md.
 #![windows_subsystem = "windows"]
+// The light build (no feature "full": no WebView2) leaves what only the pages use unused
+#![cfg_attr(not(feature = "full"), allow(dead_code, unused_imports))]
 
+// Four modules have a twin in light/ with the same types and methods for the light build
+#[cfg_attr(not(feature = "full"), path = "light/answer.rs")]
 mod answer;
 mod app;
 mod assets;
 mod attach;
+mod brand;
+#[cfg_attr(not(feature = "full"), path = "light/clip_panel.rs")]
 mod clip_panel;
 mod comp;
 mod core;
 mod crash;
 mod diag;
+#[cfg(not(feature = "full"))]
+#[path = "light/find.rs"]
+mod find;
 mod fonts;
 mod frame;
 mod http;
 mod icons;
 mod look;
 mod mark;
+#[cfg_attr(not(feature = "full"), path = "light/notes.rs")]
 mod notes;
 mod notes_files;
+mod notes_model;
+#[cfg(feature = "full")]
 mod panel;
 mod paths;
 mod perf;
@@ -27,10 +39,19 @@ mod pure;
 mod qsguard;
 mod rustyfiles;
 mod saveas;
+mod secrets;
 mod services;
+#[cfg_attr(not(feature = "full"), path = "light/settings.rs")]
 mod settings;
+#[cfg(not(feature = "full"))]
+#[path = "light/shell.rs"]
+mod shell;
 mod sound;
+#[cfg(not(feature = "full"))]
+#[path = "light/steps.rs"]
+mod steps;
 mod store;
+mod streams;
 mod update;
 mod win;
 
@@ -42,7 +63,7 @@ use slint::{
     ComponentHandle, Timer, TimerMode,
 };
 use windows::{
-    core::{w, PCWSTR},
+    core::{w, HSTRING, PCWSTR},
     Win32::{
         Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WAIT_ABANDONED, WAIT_OBJECT_0, WPARAM},
         System::{
@@ -98,6 +119,7 @@ fn main() {
         return;
     }
     // A Find files row's Windows menu (core/engine/shellmenu.rs), a child of the running Rondell: shell extensions run there
+    #[cfg(feature = "full")]
     if std::env::args().nth(1).as_deref() == Some("--shellmenu") {
         core::engine::shellmenu::shell_menu_helper();
         return;
@@ -133,7 +155,7 @@ fn main() {
     }));
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the manifest says so too
-        let _mutex = CreateMutexW(None, true, w!("Rondell.SingleInstance"));
+        let _mutex = CreateMutexW(None, true, &HSTRING::from(brand::MUTEX));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // The tray's Restart started this one, or RustyFiles updated the add-on: the old process is quitting, it's waited
             // for (not forever)
@@ -156,8 +178,8 @@ fn main() {
     perf::init();
     let problem = store::init().unwrap_or_else(|e| {
         log(&format!("startup: {e}"));
-        let text: Vec<u16> = format!("Rondell can't start: {e}").encode_utf16().chain(Some(0)).collect();
-        unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), w!("Rondell"), MB_ICONERROR) };
+        let text: Vec<u16> = format!("{} can't start: {e}", brand::NAME).encode_utf16().chain(Some(0)).collect();
+        unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), &HSTRING::from(brand::NAME), MB_ICONERROR) };
         std::process::exit(1);
     });
     // Ended (killed, crashed) while a ring hid the cursor: the system cursors come back. Each ring has its own
@@ -180,6 +202,7 @@ fn main() {
     core::engine::generate::sweep_made();
 
     let ui = Overlay::new().unwrap_or_else(|e| fatal("overlay", e));
+    ui.set_app_name(brand::NAME.into());
     ui.on_pill_clicked(|i| post(Msg::PillClicked(i as usize)));
     ui.on_pill_edit(|i| post(Msg::EditPill(i as usize)));
     ui.on_submit(|text| post(Msg::Submit(text.to_string())));
@@ -240,45 +263,38 @@ fn main() {
         slint::CloseRequestResponse::KeepWindowShown
     });
 
-    let header = PanelHeader::new().unwrap_or_else(|e| fatal("panel header", e));
-    header.on_close_panel(|| post(Msg::ClosePanel));
-    header.on_press(|| post(Msg::HeaderPress));
-    header.on_drag(|dx, dy| post(Msg::HeaderDrag(dx, dy)));
-    header.on_drag_end(|| post(Msg::HeaderDragEnd));
-    header.on_history(|| post(Msg::PanelHistory));
-    header.on_pin(|on| post(Msg::PanelPin(on)));
-    header.window().on_close_requested(|| {
-        post(Msg::ClosePanel);
-        slint::CloseRequestResponse::KeepWindowShown
-    });
-    header.window().on_winit_window_event(|_, event| {
-        if matches!(event, WindowEvent::RedrawRequested) {
-            perf::count("render.header");
-        }
-        EventResult::Propagate
-    });
+    #[cfg(feature = "full")]
+    let header = panel_header();
 
     let comp = comp::Comp::new().unwrap_or_else(|e| fatal("compositor", e));
+    #[cfg(feature = "full")]
     let body = panel::Panel::new(&answer::BODY).unwrap_or_else(|e| fatal("panel window", e));
+    #[cfg(feature = "full")]
     let answer = answer::AnswerPanel::new(&comp, header.clone_strong(), body).unwrap_or_else(|e| fatal("answer panel", e));
+    #[cfg(not(feature = "full"))]
+    let answer = answer::AnswerPanel::new(&comp).unwrap_or_else(|e| fatal("answer panel", e));
     let settings = settings::Settings::new(&comp).unwrap_or_else(|e| fatal("settings window", e));
     let notes = notes::Notes::new(&comp).unwrap_or_else(|e| fatal("note window", e));
     let clip = clip_panel::ClipPanel::new(&comp).unwrap_or_else(|e| fatal("clipboard panel", e));
     let host = create_host_window().unwrap_or_else(|e| fatal("host window", e));
     app::install(App::new(ui.clone_strong(), comp, answer, settings, notes, clip, host));
     core::install(core::Core::new());
-    notes::load_later();
+    notes_model::load_later();
     frame::load_kept();
     app::with(move |a| core::with(|c| c.started(a, problem, launch)));
     // A click outside closes the answer panel once it has been clicked (answer.rs foreground)
     win::watch_foreground(|h| post(Msg::Foreground(h)));
 
     ui.show().unwrap_or_else(|e| fatal("show overlay", e));
+    #[cfg(feature = "full")]
     header.show().unwrap_or_else(|e| fatal("show panel header", e));
     // The Slint windows' handles exist once the event loop runs; the timer stops once both are attached
     let attach = Rc::new(Timer::default());
-    let (weak_ui, weak_header) = (ui.as_weak(), header.as_weak());
-    let (ui_done, header_done) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+    let weak_ui = ui.as_weak();
+    #[cfg(feature = "full")]
+    let weak_header = header.as_weak();
+    // (the light build has no header window: its chat window is its own)
+    let (ui_done, header_done) = (std::cell::Cell::new(false), std::cell::Cell::new(cfg!(not(feature = "full"))));
     let me = Rc::downgrade(&attach);
     attach.start(TimerMode::Repeated, Duration::from_millis(5), move || {
         if !ui_done.get() {
@@ -287,6 +303,7 @@ fn main() {
                 ui_done.set(true);
             }
         }
+        #[cfg(feature = "full")]
         if !header_done.get() {
             if let Some(h) = weak_header.upgrade().and_then(|w| hwnd_of(w.window())) {
                 app::with(move |a| a.answer_mut().attach_header(h));
@@ -322,8 +339,33 @@ fn main() {
     drop(core::uninstall());
     mark::close();
     drop(app::uninstall());
-    drop((ui, header));
+    drop(ui);
+    #[cfg(feature = "full")]
+    drop(header);
     crash::clean_exit();
+}
+
+// The chat panel's header, a window of its own over its page's
+#[cfg(feature = "full")]
+fn panel_header() -> PanelHeader {
+    let header = PanelHeader::new().unwrap_or_else(|e| fatal("panel header", e));
+    header.on_close_panel(|| post(Msg::ClosePanel));
+    header.on_press(|| post(Msg::HeaderPress));
+    header.on_drag(|dx, dy| post(Msg::HeaderDrag(dx, dy)));
+    header.on_drag_end(|| post(Msg::HeaderDragEnd));
+    header.on_history(|| post(Msg::PanelHistory));
+    header.on_pin(|on| post(Msg::PanelPin(on)));
+    header.window().on_close_requested(|| {
+        post(Msg::ClosePanel);
+        slint::CloseRequestResponse::KeepWindowShown
+    });
+    header.window().on_winit_window_event(|_, event| {
+        if matches!(event, WindowEvent::RedrawRequested) {
+            perf::count("render.header");
+        }
+        EventResult::Propagate
+    });
+    header
 }
 
 // Startup can't go on: the reason goes to the log
@@ -373,7 +415,7 @@ pub fn ask_exit() {
 fn show_running(launch: Option<pure::Launch>) {
     for _ in 0..20 {
         unsafe {
-            if let Ok(h) = FindWindowW(w!("Rondell.Host"), PCWSTR::null()) {
+            if let Ok(h) = FindWindowW(&HSTRING::from(brand::HOST_CLASS), PCWSTR::null()) {
                 let mut pid = 0u32;
                 GetWindowThreadProcessId(h, Some(&mut pid));
                 let _ = AllowSetForegroundWindow(pid);
@@ -392,7 +434,7 @@ fn show_running(launch: Option<pure::Launch>) {
             }
             // The closed versions from before this repository (1.0.2 and older) have this window's name instead, and don't take
             // a launch from here: the user closes that copy
-            if FindWindowW(w!("Rondel.Host"), PCWSTR::null()).is_ok() {
+            if cfg!(feature = "full") && FindWindowW(w!("Rondel.Host"), PCWSTR::null()).is_ok() {
                 let text = w!("An older Rondell is running. Right-click its icon near the clock and choose Exit. Then start this one again.");
                 MessageBoxW(None, text, w!("Rondell"), MB_ICONINFORMATION);
                 return;
@@ -470,8 +512,9 @@ fn create_host_window() -> windows::core::Result<HWND> {
     }
     unsafe {
         let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-        let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: w!("Rondell.Host"), ..Default::default() };
+        let name = HSTRING::from(brand::HOST_CLASS);
+        let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: PCWSTR(name.as_ptr()), ..Default::default() };
         RegisterClassW(&class);
-        CreateWindowExW(WS_EX_TOOLWINDOW, w!("Rondell.Host"), w!("Rondell"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
+        CreateWindowExW(WS_EX_TOOLWINDOW, &name, &HSTRING::from(brand::NAME), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
     }
 }

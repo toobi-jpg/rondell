@@ -206,7 +206,7 @@ fn files_label(names: &[String]) -> String {
 
 // A picture's middle square, THUMB px (never enlarged), premultiplied; decoded through a scaler, so a big one is never
 // held whole. A PNG only (super::is_png)
-unsafe fn thumb(f: &IWICImagingFactory, png: &[u8]) -> Option<MemIcon> {
+pub(crate) unsafe fn thumb(f: &IWICImagingFactory, png: &[u8]) -> Option<MemIcon> {
     if !super::is_png(png) {
         return None;
     }
@@ -288,6 +288,15 @@ pub fn panel_item(e: &Entry) -> Value {
 // On a worker: each picture's thumbnail and each file list's first type icon not in `have`, as a PNG data: URL for the
 // panel's page (`got`, as each is made, in list order); nothing for a text, a folder or one that couldn't be made
 pub fn panel_icons(list: &[Entry], have: &HashSet<u64>, mut got: impl FnMut(u64, String)) {
+    panel_mems(list, have, |wic, id, m| {
+        if let Some(png) = wic.and_then(|f| unsafe { thumbs::png(f, &m.px, m.w, m.h) }) {
+            got(id, format!("data:image/png;base64,{}", base64(&png)));
+        }
+    });
+}
+
+// panel_icons' pictures as pixels, with the worker's WIC factory
+pub fn panel_mems(list: &[Entry], have: &HashSet<u64>, mut got: impl FnMut(Option<&IWICImagingFactory>, u64, MemIcon)) {
     in_sta(|| unsafe {
         let mut wic = notes_files::wic();
         for e in list.iter().filter(|e| !have.contains(&e.id)) {
@@ -300,9 +309,8 @@ pub fn panel_icons(list: &[Entry], have: &HashSet<u64>, mut got: impl FnMut(u64,
                     icon.map(|(b, _)| MemIcon { px: b.as_bytes().to_vec(), w: b.width(), h: b.height(), round: false })
                 }
             };
-            let png = mem.and_then(|m| thumbs::png(wic.as_ref()?, &m.px, m.w, m.h));
-            if let Some(png) = png {
-                got(e.id, format!("data:image/png;base64,{}", base64(&png)));
+            if let Some(m) = mem {
+                got(wic.as_ref(), e.id, m);
             }
         }
     });

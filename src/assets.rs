@@ -22,6 +22,7 @@ pub fn text(path: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "full")]
     #[test]
     fn the_table_is_sorted_and_holds_only_page_files() {
         assert!(FILES.windows(2).all(|w| w[0].0 < w[1].0));

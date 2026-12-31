@@ -1,5 +1,13 @@
+// The light build's own names, for its version resource
+#[allow(dead_code, unused_imports, unused_macros)]
+#[path = "src/brand.rs"]
+mod brand;
+
+const FULL: bool = cfg!(feature = "full");
+
 fn main() {
-    slint_build::compile("ui/overlay.slint").unwrap();
+    slint_build::compile(if FULL { "ui/overlay.slint" } else { "ui/light/light.slint" }).unwrap();
+    println!("cargo:rerun-if-changed=src/brand.rs");
     // The exe's icon (Explorer, the startup shortcut, the tray) and its manifest (DPI, Common Controls v6, long paths)
     println!("cargo:rerun-if-changed=assets/rondell.rc");
     println!("cargo:rerun-if-changed=assets/rondell.exe.manifest");
@@ -24,6 +32,12 @@ fn main() {
         format!("RONDELL_VER_MINOR={}", v("CARGO_PKG_VERSION_MINOR")),
         format!("RONDELL_VER_PATCH={}", v("CARGO_PKG_VERSION_PATCH")),
         format!("RONDELL_VER_STR=\"{}\"", v("CARGO_PKG_VERSION")),
+        format!("RONDELL_NAME=\"{}\"", brand::NAME),
+        format!("RONDELL_ID=\"{}\"", brand::ID),
+        format!("RONDELL_EXE=\"{}\"", brand::EXE),
+        format!("RONDELL_ICO=\"{}\"", icon("rondell.ico", "rustyring.ico")),
+        format!("RONDELL_ICO_DARK=\"{}\"", icon("tray-dark.ico", "tray-dark.ico")),
+        format!("RONDELL_ICO_LIGHT=\"{}\"", icon("tray-light.ico", "tray-light.ico")),
     ];
     if ship {
         macros.push("RONDELL_SHIP".into());
@@ -36,6 +50,18 @@ fn main() {
     }
     assets(&out);
     root_files(&out);
+}
+
+// An icon by its path from assets/: the light build's own in assets/light/ when it's there, else Rondell's
+fn icon(full: &str, light: &str) -> String {
+    if !FULL {
+        // (the folder: a file added to it later counts too)
+        println!("cargo:rerun-if-changed=assets");
+        if std::path::Path::new("assets/light").join(light).is_file() {
+            return format!("light/{light}");
+        }
+    }
+    full.into()
 }
 
 // The files the app reads (src/assets.rs): the stock settings, the models' catalog, the licences, and
@@ -73,7 +99,7 @@ fn root_files(out: &std::path::Path) {
 // The pages' files, built into the exe (src/assets.rs): settings/ (Settings and the note window) and the answer page's
 // template.html and lib/ (one folder deep, as qsguard serves it); licences, READMEs, the mock host (settings/mock.js, a
 // plain browser's and the tests') and the like stay out. A sorted table of include_bytes!, keyed "settings/index.html",
-// "quicksearch/lib/fonts/x.woff2".
+// "quicksearch/lib/fonts/x.woff2". The light build has no pages: only the icon libraries, which the ring reads (src/icons.rs).
 fn assets(out: &std::path::Path) {
     use std::path::{Path, PathBuf};
     fn walk(dir: &Path, key: &str, exts: &[&str], depth: u32, files: &mut Vec<(String, PathBuf)>) {
@@ -96,11 +122,13 @@ fn assets(out: &std::path::Path) {
     let qs = root.join("QuickSearch");
     let mut files = Vec::new();
     walk(&root.join("settings"), "settings", &["html", "js", "css", "woff2", "jpg"], 0, &mut files);
-    files.retain(|(key, _)| key != "settings/mock.js");
-    walk(&qs.join("lib"), "quicksearch/lib", &["js", "css", "woff2"], 1, &mut files);
-    let template = qs.join("template.html");
-    println!("cargo:rerun-if-changed={}", template.display());
-    files.push(("quicksearch/template.html".into(), template));
+    files.retain(|(key, _)| key != "settings/mock.js" && (FULL || key.starts_with("settings/icons") && key.ends_with(".js")));
+    if FULL {
+        walk(&qs.join("lib"), "quicksearch/lib", &["js", "css", "woff2"], 1, &mut files);
+        let template = qs.join("template.html");
+        println!("cargo:rerun-if-changed={}", template.display());
+        files.push(("quicksearch/template.html".into(), template));
+    }
     files.sort();
     let mut rs = String::from("pub static FILES: &[(&str, &[u8])] = &[\n");
     for (key, path) in &files {

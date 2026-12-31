@@ -127,6 +127,46 @@ fn used(settings: &Value) -> Vec<String> {
     names
 }
 
+// An icon of the light build's picker (light/rings.rs); `words`: what a search finds it by
+#[cfg(not(feature = "full"))]
+pub struct Found {
+    pub name: String, // as a pill names it, with its library's prefix
+    pub path: String,
+    pub filled: bool,
+    words: String,
+}
+
+#[cfg(not(feature = "full"))]
+impl Found {
+    pub fn has(&self, words: &[&str]) -> bool {
+        words.iter().all(|w| self.words.contains(w))
+    }
+}
+
+// Every library's icons, Iconoir's first, then the brands (a worker: megabytes)
+#[cfg(not(feature = "full"))]
+pub fn all() -> Vec<Found> {
+    let mut out = Vec::new();
+    for (prefix, file, var, filled) in [("", "icons.js", "ICONS", false), LIBS[2], LIBS[0], LIBS[1]] {
+        let js = crate::assets::text(&format!("settings/{file}")).and_then(|js| pure::js_var_json(js, var));
+        let map = js.and_then(|j| serde_json::from_str::<serde_json::Map<String, Value>>(j).ok()).unwrap_or_default();
+        for (name, v) in map {
+            let Some(path) = v[0].as_str() else { continue };
+            let words = format!("{name} {}", v[1].as_str().unwrap_or("")).to_lowercase();
+            out.push(Found { name: format!("{prefix}{name}"), path: path.into(), filled, words });
+        }
+    }
+    out
+}
+
+// A picked icon's path, known before the worker reads its library again
+#[cfg(not(feature = "full"))]
+pub fn learn(name: &str, path: String) {
+    if lib_of(name).is_some() {
+        keep(vec![(name.into(), Some(path))]);
+    }
+}
+
 fn work() {
     // A panic still lets the next sync start a worker
     struct Done;

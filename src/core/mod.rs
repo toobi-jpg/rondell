@@ -11,12 +11,14 @@ pub mod capture;
 pub mod clipboard;
 mod dial;
 pub mod engine;
+#[cfg_attr(not(feature = "full"), path = "files/light.rs")]
 pub mod files;
 mod gesture;
 pub mod hook;
 pub mod jev;
 pub mod keycatch;
-mod keys;
+pub mod keys;
+#[cfg_attr(not(feature = "full"), path = "launcher/light.rs")]
 pub mod launcher;
 pub mod media;
 pub mod pattern;
@@ -45,6 +47,8 @@ use std::{
 use serde_json::{json, Value};
 
 pub use keys::sc_label;
+#[cfg(not(feature = "full"))]
+pub use keys::send_label;
 pub use system::light_theme;
 pub use types::{new_bar, BarId, CancelToken, Practice, Press, PressId, RunId, StepCtx, TraceEntry, Under};
 
@@ -483,7 +487,10 @@ impl Core {
         // once the event loop runs (started comes before it): its page waits on WebView2, which runs on the loop's
         // messages (panel::prewarm sets up the COM it needs)
         if crate::pure::welcome_opens(asked, crate::paths::is_install(), store::error().is_some(), self.settings["onboarded"] != false) {
+            #[cfg(feature = "full")]
             slint::Timer::single_shot(Duration::ZERO, || crate::app::with(|a| a.open_settings(Some(crate::settings::WELCOME))));
+            #[cfg(not(feature = "full"))]
+            self.first_run();
         } else if crate::rustyfiles::opened() {
             slint::Timer::single_shot(Duration::ZERO, || crate::app::with(|a| a.open_settings(None)));
         }
@@ -491,6 +498,17 @@ impl Core {
         if let Some(l) = launch.filter(|_| self.settings["onboarded"] == true) {
             slint::Timer::single_shot(Duration::ZERO, move || with(|c| c.launch(l)));
         }
+    }
+
+    // The light build has no welcome window: Settings opens instead, and the user counts as set up from now on, so a launch
+    // (started's, the next one's) isn't skipped
+    #[cfg(not(feature = "full"))]
+    fn first_run(&mut self) {
+        match store::set_onboarded() {
+            Ok(()) => self.settings = store::snapshot(),
+            Err(e) => crate::log(&format!("first run: {e}")),
+        }
+        slint::Timer::single_shot(Duration::ZERO, || crate::app::with(|a| a.open_settings(Some(crate::settings::WELCOME))));
     }
 
     pub fn ui_event(&mut self, app: &mut App, ev: UiEvent) {
@@ -554,6 +572,7 @@ impl Core {
                     self.bar_press = None;
                 }
                 engine::drop_pending();
+                #[cfg(feature = "full")]
                 engine::shellmenu::cancel();
                 self.voice.ask(app, &self.settings, voice::Ask::Cancel(voice::Owner::Bar(bar)));
             }
@@ -670,6 +689,27 @@ impl Core {
                 engine::set_host(app.host()); // a copy step before the recorded one puts its text on the clipboard
                 actions::record(req, self.settings.clone());
             }
+            UiEvent::FindFiles { .. }
+            | UiEvent::CopyPath { .. }
+            | UiEvent::OpenFile { .. }
+            | UiEvent::Launch { .. }
+            | UiEvent::OpenWith { .. }
+            | UiEvent::CopyFile { .. }
+            | UiEvent::RenameFile { .. }
+            | UiEvent::DeleteFile { .. }
+            | UiEvent::RestoreFile
+            | UiEvent::FileMenu { .. } => self.find_event(app, ev),
+            UiEvent::FilesSettings => app.open_settings(Some(SETTINGS_FILES)),
+            UiEvent::AskGone { ask } => engine::ask_answer(ask, None),
+            UiEvent::AskTyped { ask, text } => engine::ask_typed(ask, text),
+            UiEvent::Exit => self.stop_all(),
+        }
+    }
+
+    // What the Find files bar asks for: its search, and what its rows' keys, clicks and actions do
+    #[cfg(feature = "full")]
+    fn find_event(&mut self, app: &mut App, ev: UiEvent) {
+        match ev {
             // A bar that just opened looks for the selection of its press, if any (its first line: a whole page of text is
             // no query); the reply says so and the bar takes it as its text
             UiEvent::FindFiles { bar, seq, query, typed } => {
@@ -733,12 +773,13 @@ impl Core {
             }
             UiEvent::RestoreFile => engine::rowacts::restore_later(app.host()),
             UiEvent::FileMenu { path, at } => engine::rowacts::later("menu", path, move |p| engine::shellmenu::show(p, at)),
-            UiEvent::FilesSettings => app.open_settings(Some(SETTINGS_FILES)),
-            UiEvent::AskGone { ask } => engine::ask_answer(ask, None),
-            UiEvent::AskTyped { ask, text } => engine::ask_typed(ask, text),
-            UiEvent::Exit => self.stop_all(),
+            _ => {}
         }
     }
+
+    // The light build has no such bar
+    #[cfg(not(feature = "full"))]
+    fn find_event(&mut self, _app: &mut App, _ev: UiEvent) {}
 
     // The app is ending: what runs stops (the pills' requests close) and a parked Jev answer goes
     pub fn stop_all(&mut self) {

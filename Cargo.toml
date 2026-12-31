@@ -1,11 +1,16 @@
 [package]
 name = "rondell"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "A ring of tools at your cursor, for Windows"
 license = "GPL-3.0-only"
 repository = "https://github.com/toobi-jpg/rondell"
 publish = false # an app, not a library
+
+# The light build, RustyRing, is `--no-default-features`: no WebView2, its own names (src/brand.rs), its windows in src/light/
+[features]
+default = ["full"]
+full = ["dep:wry", "dep:webview2-com"]
 
 [dependencies]
 # ~1.18: "unstable-winit-030" and "unstable-fontique-011" may change in any minor release
@@ -55,12 +60,13 @@ velopack = { version = "1.2", features = ["public-utils"] }
 semver = "1" # the feed's versions (update.rs); already in the tree through velopack
 # velopack's own zip reader: update packages are listed by it too (core/builtin/zip.rs package_entries)
 zip = { version = "8", default-features = false, features = ["deflate"] }
-wry = "0.57"
-webview2-com = "0.39" # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
+wry = { version = "0.57", optional = true }
+webview2-com = { version = "0.39", optional = true } # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
+pulldown-cmark = { version = "0.13", default-features = false } # the light build's answers (light/chat/markdown.rs); already in the tree through slint
 windows-numerics = "0.3"
 windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
 windows-future = "0.3" # IAsyncOperation, which core/media.rs waits for with a deadline
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Data_Pdf", # file search: a scanned PDF's pages rendered for OCR (core/files/ocr.rs)
     "Devices_Radios", # the Wireless step's Wi-Fi and Bluetooth switches (core/radio.rs)
     "Foundation",

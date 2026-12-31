@@ -1,0 +1,695 @@
+// The chat panel (src/light/answer.rs): a header, the conversation with the newest answer last, a field for the next question,
+// and the history in their place. It lies over a glass shape of comp.rs, which draws its ground and its round corners.
+// Rust cuts an answer into blocks (src/light/chat/markdown.rs); each one is a row here, so a growing answer only draws its
+// last one again.
+import { Ink } from "../tokens.slint";
+import { Type } from "../overlay.slint";
+import { Base, Icons, Glyph, T, Btn, IconBtn, Field, Area, Scroll, Dialog } from "controls.slint";
+
+export struct ChatRow {
+    cells: [styled-text],
+}
+
+export struct ChatBlock {
+    kind: string,          // "text", "code", "table", "rule", "picture", "file"
+    text: styled-text,
+    raw: string,           // code: its text; file: its name
+    note: string,          // code: its language; file: its size
+    mark: string,          // a list item's dot or number
+    depth: int,            // how deep in lists
+    quote: int,            // how deep in quotes
+    joined: bool,          // the block before it lies in the same quote
+    scale: float,          // of the text, above 1 for a heading
+    gap: length,           // above it
+    rows: [ChatRow],
+    widths: [length],
+    table-width: length,
+    picture: image,
+    media: int,            // picture, file: its number for act()
+    openable: bool,        // file: Rust can copy and open it
+}
+
+export struct ChatLink {
+    name: string,
+    url: string,
+}
+
+export struct ChatTurn {
+    question: string,
+    files: string,
+    blocks: [ChatBlock],
+    sources: [ChatLink],
+    busy: bool,
+    stopping: bool,
+    status: string,        // while busy
+    note: string,          // what went wrong
+    retry: bool,
+    copyable: bool,
+    info: string,          // the model and how long it took
+}
+
+export struct ChatPast {
+    file: string,
+    title: string,
+    date: string,
+}
+
+component Dots inherits HorizontalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+    spacing: 4px;
+    for i in 3: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 5px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: Ink.t2;
+            opacity: 0.3 + 0.7 * max(0, sin((animation-tick() / 1s * 300 - i * 50) * 1deg));
+        }
+    }
+}
+
+// Copies, and says so for a moment
+component CopyBtn inherits Btn {
+    property <bool> did;
+    callback copy;
+    small: true;
+    quiet: true;
+    icon: did ? Icons.check : Icons.copy;
+    text: did ? "Copied" : "Copy";
+    clicked => {
+        self.did = true;
+        root.copy();
+    }
+    Timer {
+        interval: 1600ms;
+        running: root.did;
+        triggered => { root.did = false; }
+    }
+}
+
+component Rich inherits StyledText {
+    in property <float> size: 14;
+    default-font-family: Type.family;
+    default-font-size: root.size * 1px * Type.k;
+    default-color: Ink.t1;
+    link-color: Ink.accent;
+}
+
+component BlockView inherits Rectangle {
+    in property <ChatBlock> b;
+    in property <float> size;
+    callback link(string);
+    callback copy(string);
+    callback act(int, string);
+    property <length> left: b.quote * 14px + b.depth * 22px;
+    property <length> inner: self.width - left;
+    property <length> tall: b.kind == "text" ? max(line.preferred-height, b.mark != "" ? 18px : 0px)
+        : b.kind == "code" ? code.preferred-height + 44px
+        : b.kind == "table" ? grid.preferred-height
+        : b.kind == "picture" ? pic.height + 34px
+        : b.kind == "file" ? 46px : 1px;
+    height: b.gap + tall;
+
+    for i in root.b.quote: Rectangle {
+        x: i * 14px;
+        y: root.b.joined ? 0 : root.b.gap;
+        width: 3px;
+        height: root.b.joined ? root.height : root.tall;
+        border-radius: 1.5px;
+        background: Ink.line;
+    }
+    line := Rich {
+        visible: root.b.kind == "text";
+        x: root.left;
+        y: root.b.gap;
+        width: root.inner;
+        size: root.size * root.b.scale;
+        text: root.b.text;
+        link-clicked(url) => { root.link(url); }
+    }
+    if root.b.mark != "": Text {
+        x: root.left - 22px - 30px;
+        y: root.b.gap;
+        width: 45px;
+        horizontal-alignment: right;
+        text: root.b.mark;
+        font-family: Type.family;
+        font-size: root.size * 1px * Type.k;
+        color: Ink.t2;
+    }
+    if root.b.kind == "rule": Rectangle {
+        y: root.b.gap;
+        height: 1px;
+        background: Base.hair;
+    }
+    Rectangle {
+        visible: root.b.kind == "code";
+        x: root.left;
+        y: root.b.gap;
+        width: root.inner;
+        height: root.tall;
+        border-radius: 10px;
+        background: Base.card;
+        if root.b.kind == "code": HorizontalLayout {
+            y: 4px;
+            height: 28px;
+            padding-left: 12px;
+            padding-right: 5px;
+            T {
+                text: root.b.note;
+                size: 11.5px;
+                color: Ink.t2;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            VerticalLayout {
+                alignment: center;
+                CopyBtn { copy => { root.copy(root.b.raw); } }
+            }
+        }
+        code := TextInput {
+            x: 12px;
+            y: 34px;
+            width: parent.width - 24px;
+            height: self.preferred-height;
+            text: root.b.kind == "code" ? root.b.raw : "";
+            read-only: true;
+            single-line: false;
+            wrap: char-wrap;
+            font-family: "Cascadia Mono";
+            font-size: (root.size - 1.5) * 1px * Type.k;
+            color: Ink.t1;
+            selection-background-color: Ink.accent-sel;
+            selection-foreground-color: Ink.t1;
+        }
+    }
+    // It never gets narrower than 70 % of what its columns want: then it scrolls sideways
+    flick := Flickable {
+        visible: root.b.kind == "table";
+        property <float> k: max(0.7, self.width / max(1px, root.b.table-width));
+        x: root.left;
+        y: root.b.gap;
+        width: root.inner;
+        height: grid.preferred-height;
+        content-width: root.b.table-width * self.k;
+        content-height: self.height;
+        interactive: self.content-width > self.width + 1px;
+        grid := VerticalLayout {
+            width: flick.content-width;
+            for r[n] in root.b.rows: Rectangle {
+                if n > 0: Rectangle {
+                    y: 0;
+                    height: 1px;
+                    background: Base.hair;
+                }
+                HorizontalLayout {
+                    for c[i] in r.cells: VerticalLayout {
+                        width: root.b.widths[i] * flick.k;
+                        padding-top: 7px;
+                        padding-bottom: 7px;
+                        padding-right: 14px;
+                        Rich {
+                            text: c;
+                            size: root.size - 0.5;
+                            link-clicked(url) => { root.link(url); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pic := Image {
+        visible: root.b.kind == "picture";
+        property <length> natural: self.source.width * 1px;
+        x: root.left;
+        y: root.b.gap;
+        width: min(root.inner, self.natural);
+        height: self.source.width > 0 ? self.width * self.source.height / self.source.width : 120px;
+        source: root.b.picture;
+    }
+    if root.b.kind == "picture": HorizontalLayout {
+        x: root.left;
+        y: root.b.gap + pic.height + 6px;
+        height: 26px;
+        spacing: 4px;
+        alignment: start;
+        CopyBtn { copy => { root.act(root.b.media, "copy"); } }
+        Btn { small: true; quiet: true; text: "Save"; clicked => { root.act(root.b.media, "save"); } }
+    }
+    if root.b.kind == "file": Rectangle {
+        x: root.left;
+        y: root.b.gap;
+        width: root.inner;
+        height: 46px;
+        border-radius: 10px;
+        background: Base.card;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 8px;
+            spacing: 4px;
+            T { text: root.b.raw; overflow: elide; horizontal-stretch: 1; }
+            T { text: root.b.note; size: 12px; color: Ink.t2; }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    if root.b.openable: Btn { small: true; quiet: true; text: "Open"; clicked => { root.act(root.b.media, "open"); } }
+                    if root.b.openable: CopyBtn { copy => { root.act(root.b.media, "copy"); } }
+                    Btn { small: true; quiet: true; text: "Save"; clicked => { root.act(root.b.media, "save"); } }
+                }
+            }
+        }
+    }
+}
+
+component TurnView inherits VerticalLayout {
+    in property <ChatTurn> t;
+    in property <float> size;
+    callback link(string);
+    callback copy(string);
+    callback copy-answer;
+    callback act(int, string);
+    callback stop;
+    callback retry;
+    alignment: start;
+
+    HorizontalLayout {
+        alignment: end;
+        bubble := Rectangle {
+            property <length> room: root.width * 0.86;
+            width: min(self.room, max(q.preferred-width, f.preferred-width) + 28px);
+            height: text.preferred-height;
+            border-radius: 16px;
+            background: Ink.sel;
+            text := VerticalLayout {
+                width: parent.width;
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 9px;
+                padding-bottom: 9px;
+                q := Text {
+                    text: root.t.question;
+                    font-family: Type.family;
+                    font-size: root.size * 1px * Type.k;
+                    color: Ink.t1;
+                    wrap: word-wrap;
+                }
+                f := T {
+                    text: root.t.files;
+                    size: 12px;
+                    color: Ink.t2;
+                    overflow: elide;
+                    visible: self.text != "";
+                    height: self.text != "" ? self.preferred-height + 4px : 0px;
+                }
+            }
+        }
+    }
+    Rectangle { height: 6px; }
+    for b in root.t.blocks: BlockView {
+        b: b;
+        size: root.size;
+        link(u) => { root.link(u); }
+        copy(s) => { root.copy(s); }
+        act(i, what) => { root.act(i, what); }
+    }
+    if root.t.busy: HorizontalLayout {
+        padding-top: 10px;
+        spacing: 10px;
+        Dots { width: 24px; }
+        T { text: root.t.status; color: Ink.t2; overflow: elide; horizontal-stretch: 1; }
+        Btn {
+            small: true;
+            text: root.t.stopping ? "Stopping…" : "Stop";
+            enabled: !root.t.stopping;
+            clicked => { root.stop(); }
+        }
+    }
+    if root.t.note != "": HorizontalLayout {
+        padding-top: 10px;
+        spacing: 10px;
+        T { text: root.t.note; color: Ink.t2; wrap: word-wrap; horizontal-stretch: 1; }
+        if root.t.retry: VerticalLayout {
+            alignment: center;
+            Btn { small: true; text: "Retry"; clicked => { root.retry(); } }
+        }
+    }
+    if root.t.sources.length > 0: FlexboxLayout {
+        padding-top: 12px;
+        spacing: 6px;
+        for s in root.t.sources: Btn {
+            small: true;
+            text: s.name;
+            clicked => { root.link(s.url); }
+        }
+    }
+    if root.t.copyable: HorizontalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        CopyBtn { copy => { root.copy-answer(); } }
+        T { text: root.t.info; size: 11.5px; color: Ink.t3; overflow: elide; horizontal-stretch: 1; }
+    }
+}
+
+component PastRow inherits Rectangle {
+    in property <ChatPast> p;
+    callback open;
+    callback delete;
+    height: 44px;
+    border-radius: 10px;
+    background: touch.has-hover || bin.hovered ? Ink.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.p.title;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 7px;
+        spacing: 10px;
+        T { text: root.p.title; overflow: elide; horizontal-stretch: 1; }
+        T { text: root.p.date; size: 12px; color: Ink.t3; }
+        VerticalLayout {
+            alignment: center;
+            bin := IconBtn { icon: Icons.trash; label: "Delete"; danger: true; clicked => { root.delete(); } }
+        }
+    }
+}
+
+component Grip inherits TouchArea {
+    in property <string> edges;
+    callback resize(string);
+    pointer-event(e) => {
+        if (e.kind == PointerEventKind.down) {
+            root.resize("start");
+        } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+            root.resize("end");
+        }
+    }
+    moved => { if (self.pressed) { root.resize(root.edges); } }
+}
+
+export component ChatWindow inherits Window {
+    in property <string> heading;
+    in property <bool> shown;              // the header fades in
+    in property <bool> loading: true;      // nothing to show yet: seconds and dots
+    in property <string> secs;
+    in property <bool> body-shown;
+    in property <bool> pinned: true;
+    in property <float> text-size: 14;
+    in property <[ChatTurn]> turns;
+    in property <bool> busy;
+    in property <bool> can-ask;
+    in-out property <string> draft;
+    in-out property <bool> history;
+    in property <[ChatPast]> past;
+    in property <int> past-more;           // matches that aren't in `past`
+    in-out property <bool> asking;         // "Clear all" was pressed
+    in-out property <string> search;
+
+    callback close-panel;
+    callback toggle-history;
+    callback pin(bool);
+    callback press;
+    callback drag(length, length);
+    callback drag-end;
+    callback resize(string);
+    callback want(length);                 // the body's height for all of its content
+    callback engaged;
+    callback send(string);
+    callback stop;
+    callback retry(int);
+    callback link(string);
+    callback copy(string);
+    callback copy-answer(int);
+    callback act(int, string);
+    callback filter(string);
+    callback more;
+    callback open-past(string);
+    callback delete-past(string);
+    callback clear-past;
+
+    title: "RustyRing answer";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Type.family;
+
+    property <length> wanted: root.loading ? 0px : root.history ? 520px : talk.content + foot.height;
+    changed wanted => { root.want(self.wanted); }
+    // Follows the end of a growing answer until the user scrolls up
+    property <bool> follow;
+    property <length> end: min(0px, talk.height - talk.content);
+    changed end => { if (root.follow) { talk.to-end(); } }
+    public function to-end() {
+        root.follow = true;
+        talk.to-end();
+    }
+    public function to-top() {
+        root.follow = false;
+        talk.to-top();
+    }
+    public function focus-composer() {
+        if (root.can-ask) {
+            ask.focus-now();
+        } else {
+            keys.focus();
+        }
+    }
+
+    function submit() {
+        if (!root.busy && root.draft != "") {
+            root.send(root.draft);
+        }
+    }
+
+    keys := FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape && !root.asking && (root.history || root.draft == "")) {
+                root.close-panel();
+                return accept;
+            }
+            reject
+        }
+        // A press anywhere counts as clicked in
+        TouchArea {
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.engaged(); } }
+        }
+
+        // The header
+        Rectangle {
+            y: 0;
+            height: 56px;
+            opacity: root.shown ? 1 : 0;
+            animate opacity { duration: 200ms; easing: ease-out; }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 12px;
+                spacing: 4px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    T {
+                        x: 0;
+                        width: min(self.preferred-width, parent.width);
+                        height: parent.height;
+                        text: root.history ? "History" : root.heading;
+                        size: 13.5px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                    TouchArea {
+                        mouse-cursor: move;
+                        moved => {
+                            if (self.pressed) {
+                                root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+                            }
+                        }
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down) {
+                                root.press();
+                            }
+                            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                                root.drag-end();
+                            }
+                        }
+                    }
+                }
+                if root.loading: T { text: root.secs; size: 12px; color: Ink.t2; }
+                if root.loading: Rectangle {
+                    width: 40px;
+                    Dots { width: parent.width; height: parent.height; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconBtn {
+                        label: "Keep open";
+                        on: root.pinned;
+                        icon: root.pinned ? "M 9.5 14.5 L 3 21 M 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.497 13.194 L 21.006 8.521 L 15.157 2.671 L 10.483 8.18 L 6.697 7.788 L 5 9.485 Z"
+                            : "M 9.5 14.5 L 3 21 M 7.676 7.89 L 6.697 7.788 L 5 9.485 L 14.193 18.678 L 15.889 16.981 L 15.788 16 M 11.485 7 L 15.157 2.671 L 21.006 8.521 L 16.699 12.175 M 3 3 L 21 21";
+                        clicked => { root.pin(!root.pinned); }
+                    }
+                }
+                if !root.loading: VerticalLayout {
+                    alignment: center;
+                    IconBtn {
+                        label: "History";
+                        on: root.history;
+                        icon: "M 12 6 L 12 12 L 18 12 M 12 22 C 17.523 22 22 17.523 22 12 C 22 6.477 17.523 2 12 2 C 6.477 2 2 6.477 2 12 C 2 17.523 6.477 22 12 22 Z";
+                        clicked => { root.toggle-history(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconBtn { label: "Close"; icon: Icons.close; clicked => { root.close-panel(); } }
+                }
+            }
+        }
+
+        // The conversation
+        Rectangle {
+            y: 56px;
+            height: max(0px, parent.height - 56px);
+            visible: !root.loading && !root.history;
+            opacity: root.body-shown ? 1 : 0;
+            animate opacity { duration: 160ms; easing: ease-out; }
+            talk := Scroll {
+                y: 0;
+                height: max(0px, parent.height - foot.height);
+                pad: 18px;
+                gap: 22px;
+                for t[i] in root.turns: TurnView {
+                    t: t;
+                    size: root.text-size;
+                    link(u) => { root.link(u); }
+                    copy(s) => { root.copy(s); }
+                    copy-answer => { root.copy-answer(i); }
+                    act(n, what) => { root.act(n, what); }
+                    stop => { root.stop(); }
+                    retry => { root.retry(i); }
+                }
+                property <length> at: self.offset;
+                changed at => { root.follow = self.at <= root.end + 4px; }
+            }
+            foot := Rectangle {
+                y: parent.height - self.height;
+                height: root.can-ask ? box.height + 26px : 8px;
+                if !root.follow && root.end < 0px && talk.offset > root.end + 4px: Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: -36px;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: Ink.pop;
+                    IconBtn { label: "Jump to the end"; icon: Icons.down; clicked => { root.to-end(); } }
+                }
+                box := Rectangle {
+                    visible: root.can-ask;
+                    x: 14px;
+                    y: 12px;
+                    width: parent.width - 28px;
+                    height: max(44px, min(160px, ask.content + 6px));
+                    border-radius: 22px;
+                    background: ask.has-focus ? Ink.s2 : Ink.s1;
+                    border-width: 1px;
+                    border-color: ask.has-focus ? Ink.line-hi : Ink.line;
+                    ask := Area {
+                        x: 8px;
+                        y: 3px;
+                        width: parent.width - 52px;
+                        height: parent.height - 6px;
+                        min-height: 0px;
+                        bare: true;
+                        placeholder: "Ask a follow-up…";
+                        text <=> root.draft;
+                        key(e) => {
+                            if (e.text == Key.Return && !e.modifiers.shift) {
+                                root.submit();
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                    IconBtn {
+                        x: parent.width - self.width - 6px;
+                        y: parent.height - self.height - 6px;
+                        size: 32px;
+                        label: "Send";
+                        on: root.draft != "" && !root.busy;
+                        enabled: root.draft != "" && !root.busy;
+                        icon: "M 12 21 L 12 3 M 12 3 L 20.5 11.5 M 12 3 L 3.5 11.5";
+                        clicked => { root.submit(); }
+                    }
+                }
+            }
+        }
+
+        // The history
+        if root.history && !root.loading: Rectangle {
+            y: 56px;
+            height: max(0px, parent.height - 56px);
+            opacity: root.body-shown ? 1 : 0;
+            HorizontalLayout {
+                x: 18px;
+                y: 2px;
+                width: parent.width - 36px;
+                height: 30px;
+                spacing: 8px;
+                Field {
+                    icon: Icons.search;
+                    placeholder: "Search";
+                    text <=> root.search;
+                    init => { self.focus-now(); }
+                    edited(s) => { root.filter(s); }
+                }
+                if root.past.length > 0 && root.search == "": Btn {
+                    text: "Clear all";
+                    danger: true;
+                    clicked => { root.asking = true; }
+                }
+            }
+            Scroll {
+                y: 40px;
+                height: max(0px, parent.height - 48px);
+                pad: 8px;
+                gap: 0px;
+                for p in root.past: PastRow {
+                    p: p;
+                    open => { root.open-past(p.file); }
+                    delete => { root.delete-past(p.file); }
+                }
+                if root.past-more > 0: HorizontalLayout {
+                    alignment: center;
+                    padding-top: 6px;
+                    Btn { small: true; text: "Show more"; clicked => { root.more(); } }
+                }
+            }
+            if root.past.length == 0: T {
+                text: root.search == "" ? "No answers yet" : "No answers match";
+                color: Ink.t3;
+                horizontal-alignment: center;
+            }
+        }
+
+        // The edges
+        if !root.loading: Grip { edges: "l"; x: 0; y: 56px; width: 6px; height: parent.height - 76px; mouse-cursor: ew-resize; resize(s) => { root.resize(s); } }
+        if !root.loading: Grip { edges: "r"; x: parent.width - 6px; y: 56px; width: 6px; height: parent.height - 76px; mouse-cursor: ew-resize; resize(s) => { root.resize(s); } }
+        if !root.loading: Grip { edges: "b"; x: 20px; y: parent.height - 6px; width: parent.width - 40px; height: 6px; mouse-cursor: ns-resize; resize(s) => { root.resize(s); } }
+        if !root.loading: Grip { edges: "lb"; x: 0; y: parent.height - 20px; width: 20px; height: 20px; mouse-cursor: nesw-resize; resize(s) => { root.resize(s); } }
+        if !root.loading: Grip { edges: "rb"; x: parent.width - 20px; y: parent.height - 20px; width: 20px; height: 20px; mouse-cursor: nwse-resize; resize(s) => { root.resize(s); } }
+
+        if root.asking: Dialog {
+            title: "Delete all answers?";
+            border-radius: 28px;           // the glass's (app.rs PANEL_RADIUS)
+            yes: "Delete";
+            danger: true;
+            answer(yes) => {
+                root.asking = false;
+                if (yes) {
+                    root.clear-past();
+                }
+            }
+        }
+    }
+}

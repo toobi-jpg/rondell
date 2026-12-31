@@ -1144,7 +1144,7 @@ pub(super) fn exe_icon_url(path: &str) -> Option<String> {
 
 fn png_url(icon: &SharedPixelBuffer<Rgba8Pixel>) -> Option<String> {
     let png = png(icon.as_bytes(), icon.width(), icon.height());
-    crate::settings::b64_encode(&png).map(|b| format!("data:image/png;base64,{b}"))
+    crate::secrets::b64_encode(&png).map(|b| format!("data:image/png;base64,{b}"))
 }
 
 // RGBA8 as a PNG (zlib from miniz_oxide, the CRC by hand)

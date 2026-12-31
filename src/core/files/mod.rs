@@ -7,9 +7,11 @@
 // support files last; once the Find files bar shows a list, the query translated into the user's other languages may
 // bring other files, and the built-in reranker reorders the first ones (rerank_later). Nothing about a file (name,
 // path, text) is ever logged.
+mod clock;
 mod db;
 mod gate;
 mod indexer;
+mod latest;
 mod ocr;
 pub mod preview;
 pub mod query;
@@ -33,8 +35,9 @@ use std::{
 
 use serde_json::{json, Value};
 
-pub use gate::{on_battery, Gate, Why, HIGH};
-pub use indexer::Background;
+pub use clock::clock;
+pub use gate::{on_battery, Background, Gate, Why, HIGH};
+pub(crate) use latest::Latest;
 #[cfg(test)]
 pub use ocr::tests::picture_of;
 pub use text::{extract_helper, picture_text, picture_words, PictureError};
@@ -1110,31 +1113,6 @@ fn hard(c: &rusqlite::Connection, ops: &query::Ops) -> Result<Filters, String> {
 // Where a query's folder is (place_dir; a test's own)
 pub type Places = fn(query::Place) -> Option<PathBuf>;
 
-// Now, and the local time's offset from UTC (to the minute)
-pub fn clock() -> query::Clock {
-    use windows::Win32::{
-        Foundation::SYSTEMTIME,
-        System::SystemInformation::{GetLocalTime, GetSystemTime},
-    };
-    let (local, utc) = unsafe { (GetLocalTime(), GetSystemTime()) };
-    let ms = |t: SYSTEMTIME| query::civil_ms(t.wYear as i64, t.wMonth as i64, t.wDay as i64, t.wHour as i64, t.wMinute as i64, t.wSecond as i64);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
-    // The two calls may fall on either side of a second
-    query::Clock { now, offset: ((ms(local) - ms(utc)) as f64 / 60_000.0).round() as i64 * 60_000, offset_at: local_offset }
-}
-
-// The local time's offset from UTC at a local time (ms as if UTC), by the time zone's rules for that date (summer time)
-fn local_offset(local: i64) -> i64 {
-    use windows::Win32::{Foundation::SYSTEMTIME, System::Time::TzSpecificLocalTimeToSystemTime};
-    let (y, mo, d, h, mi, s) = query::civil(local);
-    let st = SYSTEMTIME { wYear: y as u16, wMonth: mo as u16, wDay: d as u16, wHour: h as u16, wMinute: mi as u16, wSecond: s as u16, ..Default::default() };
-    let mut utc = SYSTEMTIME::default();
-    if unsafe { TzSpecificLocalTimeToSystemTime(None, &st, &mut utc) }.is_err() {
-        return clock().offset;
-    }
-    local - query::civil_ms(utc.wYear as i64, utc.wMonth as i64, utc.wDay as i64, utc.wHour as i64, utc.wMinute as i64, utc.wSecond as i64)
-}
-
 // The pill's search: filters from the query's words; no words left lists the newest files they keep. With words, what
 // the filters keep comes first only where its words matched (the meaning search finds something for any query), then
 // the query as typed without them, then what the filters keep by meaning alone; nothing that matched both ways means the
@@ -1537,32 +1515,6 @@ fn launch_rows(q: &str) -> Vec<Value> {
 // bar shows only newer results than it has; a search that panics still replies (never a bar left waiting). typed: false
 // for the selection the bar opened with (results).
 static FINDING: Mutex<Latest<(BarId, u64, String, bool)>> = Mutex::new(Latest::new());
-
-// One job at a time, and of what's asked meanwhile only the latest waits (also the prompt bar's routing,
-// answers::session::route_later)
-pub(crate) struct Latest<T> {
-    pub(crate) busy: bool,
-    next: Option<T>,
-}
-
-impl<T> Latest<T> {
-    pub(crate) const fn new() -> Self {
-        Latest { busy: false, next: None }
-    }
-
-    // true: nothing runs, so start a worker for it
-    pub(crate) fn put(&mut self, t: T) -> bool {
-        self.next = Some(t);
-        !std::mem::replace(&mut self.busy, true)
-    }
-
-    // The worker's next job; None: it's done (and the next put starts one)
-    pub(crate) fn take(&mut self) -> Option<T> {
-        let next = self.next.take();
-        self.busy = next.is_some();
-        next
-    }
-}
 
 pub fn find_later(bar: BarId, seq: u64, q: String, typed: bool) {
     let lock = || FINDING.lock().unwrap_or_else(|e| e.into_inner());
